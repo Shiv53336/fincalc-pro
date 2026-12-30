@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import '../constants/app_info.dart';
 import '../constants/colors.dart';
 import '../services/app_settings.dart';
@@ -49,9 +50,12 @@ class _HomeScreenState extends State<HomeScreen> {
   Widget build(BuildContext context) {
     return ListenableBuilder(
       listenable: Listenable.merge([PremiumManager.notifier, AppSettings.userName, PurchaseService().price]),
-      builder: (context, _) => SingleChildScrollView(
+      builder: (context, _) => _StatusBar(
+        // Once the blue header has scrolled away the page itself is behind the clock.
+        light: Theme.of(context).brightness == Brightness.dark,
+        child: SingleChildScrollView(
         child: Column(children: [
-          _header(context),
+          _StatusBar(light: true, child: _header(context)),
           Center(
             child: ConstrainedBox(
               constraints: const BoxConstraints(maxWidth: 960),
@@ -77,7 +81,7 @@ class _HomeScreenState extends State<HomeScreen> {
             ),
           ),
         ]),
-      ),
+      )),
     );
   }
 
@@ -302,5 +306,22 @@ class _ProTag extends StatelessWidget {
         decoration: BoxDecoration(gradient: AppPalette.goldGradient, borderRadius: BorderRadius.circular(6)),
         child: const Text('PRO',
             semanticsLabel: 'Premium', style: TextStyle(color: AppPalette.onGold, fontSize: 11, fontWeight: FontWeight.w800)),
+      );
+}
+
+/// The colour of the clock and the battery sign at the top of the phone. Other
+/// pages get it from their title bar, which Home doesn't have.
+class _StatusBar extends StatelessWidget {
+  final bool light;
+  final Widget child;
+  const _StatusBar({required this.light, required this.child});
+
+  @override
+  Widget build(BuildContext context) => AnnotatedRegion<SystemUiOverlayStyle>(
+        value: SystemUiOverlayStyle(
+            statusBarColor: Colors.transparent,
+            statusBarIconBrightness: light ? Brightness.light : Brightness.dark,
+            statusBarBrightness: light ? Brightness.dark : Brightness.light),
+        child: child,
       );
 }

@@ -113,6 +113,18 @@ void main() {
     });
   });
 
+  testWidgets('the clock at the top of the phone can be read on Home', (t) async {
+    Brightness? clock() => SystemChrome.latestStyle?.statusBarIconBrightness;
+    for (final dark in [false, true]) {
+      await setUpPhone(t, dark: dark);
+      await openPage(t, 'Home');
+      expect(clock(), Brightness.light, reason: 'on the blue header');
+      await t.drag(find.byType(SingleChildScrollView).first, const Offset(0, -900));
+      await t.pumpAndSettle();
+      expect(clock(), dark ? Brightness.light : Brightness.dark, reason: 'on the page');
+    }
+  }, variant: TargetPlatformVariant.only(TargetPlatform.android));
+
   testWidgets('no page shows a dollar sign, and Premium uses the icons of Home', (t) async {
     final dollars = {
       for (final i in [
