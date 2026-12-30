@@ -18,17 +18,6 @@ timeout 400 "$adb" wait-for-device shell 'while [ "$(getprop sys.boot_completed)
 "$adb" shell settings put global window_animation_scale 0
 sleep 15
 echo "Android $("$adb" shell getprop ro.build.version.release)"
-"$adb" install "$apk"
-"$adb" logcat -c
-open_app() { "$adb" shell am start -W -n "$id/com.fincalcpro.app.MainActivity" "$@"; sleep 12; }
-shot() { "$adb" exec-out screencap -p > "shots/$1.png"; }
-alive() { "$adb" shell pidof "$id" > /dev/null || { echo "::error::The app stopped: $1"; "$adb" logcat -d -b crash | tail -60; exit 1; }; }
-open_app; alive "on opening"; shot 1-first-open
-"$adb" shell cmd uimode night yes; sleep 4; alive "in dark mode"; shot 2-dark
-"$adb" shell cmd uimode night no; "$adb" shell settings put system font_scale 1.5; sleep 5; alive "with large text"; shot 3-large-text
-"$adb" shell settings put system font_scale 1.0; sleep 3
-# Installing the same app again keeps what was stored.
-"$adb" install -r "$apk"; open_app; alive "after updating"; shot 4-after-update
-"$adb" logcat -d > shots/log.txt
-if grep -E "FATAL EXCEPTION|Unhandled Exception|MissingPluginException" shots/log.txt; then echo "::error::The app reported an error."; exit 1; fi
-echo "It opened, stayed open and updated."
+"$adb" root > /dev/null; sleep 3; "$adb" wait-for-device
+"$adb" shell setprop persist.sys.timezone Asia/Kolkata
+ADB="$adb" python3 .github/try-on-android.py "$apk"

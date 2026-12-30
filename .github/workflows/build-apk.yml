@@ -105,20 +105,6 @@ jobs:
       - name: Check the test app
         run: bash .github/check-apk.sh test-app/fincalc-test.apk
 
-      - name: Upload the test app
-        uses: actions/upload-artifact@v4
-        with:
-          name: fincalc-test-app
-          path: test-app/fincalc-test.apk
-          retention-days: 14
-
-      - name: Upload the test app for old phones
-        uses: actions/upload-artifact@v4
-        with:
-          name: fincalc-test-app-old-phones
-          path: test-app/fincalc-test-old-phones.apk
-          retention-days: 14
-
       - name: Open it on Android 16
         timeout-minutes: 20
         run: bash .github/try-on-android.sh emulator.apk
@@ -130,6 +116,22 @@ jobs:
           name: fincalc-on-android-16
           path: shots/
           if-no-files-found: ignore
+          retention-days: 14
+
+      # Only an app that opened is offered. Not zipped, so that a phone can install
+      # it straight from the download.
+      - name: Upload the test app
+        uses: actions/upload-artifact@v7
+        with:
+          path: test-app/fincalc-test.apk
+          archive: false
+          retention-days: 14
+
+      - name: Upload the test app for old phones
+        uses: actions/upload-artifact@v7
+        with:
+          path: test-app/fincalc-test-old-phones.apk
+          archive: false
           retention-days: 14
 
       - name: Build APK (release)
