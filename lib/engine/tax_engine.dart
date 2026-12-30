@@ -13,7 +13,9 @@ class TaxResult {
   final double totalDeductions;
   final double taxableIncome;
   final double taxBeforeRebate;
-  final double rebate87A;
+  /// Rebate under section 156 (section 87A of the 1961 Act), including the
+  /// marginal relief just above the new-regime limit.
+  final double rebate;
   final double taxAfterRebate;
   final double surcharge;
   final double cess;
@@ -26,7 +28,7 @@ class TaxResult {
     required this.totalDeductions,
     required this.taxableIncome,
     required this.taxBeforeRebate,
-    required this.rebate87A,
+    required this.rebate,
     required this.taxAfterRebate,
     required this.surcharge,
     required this.cess,
@@ -35,8 +37,29 @@ class TaxResult {
   });
 }
 
+/// Income tax for a resident individual below 60, for FY 2026-27.
+///
+/// From 1 April 2026 the Income-tax Act, 2025 applies, and it calls the year a
+/// "tax year". Rates: section 202 (new regime) and the First Schedule to the
+/// Finance Act, 2026 (old regime). Rebate: section 156. Standard deduction:
+/// section 19. Surcharge and its marginal relief: section 3 of the Finance Act,
+/// 2026. Rounding: section 516.
+///
+/// Income taxed at special rates (capital gains, lottery winnings) is not
+/// covered.
 class TaxEngine {
-  // FY 2025-26 NEW REGIME slabs (Union Budget 2025)
+  static const String fyLabel = 'FY 2026-27';
+  static const String taxYearLabel = 'Tax Year 2026-27';
+  static const String periodLabel = '1 April 2026 to 31 March 2027';
+
+  static const double newStandardDeduction = 75000;
+  static const double oldStandardDeduction = 50000;
+  static const double newRebateLimit = 1200000;
+  static const double newRebateMax = 60000;
+  static const double oldRebateLimit = 500000;
+  static const double oldRebateMax = 12500;
+
+  // NEW REGIME slabs (section 202)
   static const List<TaxSlab> newRegimeSlabs = [
     TaxSlab(0, 400000, 0.00),
     TaxSlab(400000, 800000, 0.05),
@@ -66,37 +89,62 @@ class TaxEngine {
     return tax;
   }
 
-  static double _calculateSurcharge(double tax, double taxableIncome, {bool isNewRegime = false}) {
+  /// Total income and tax are rounded to the nearest Rs.10, ignoring paise.
+  /// The tiny addend keeps 1234564.9999999 from losing its last rupee.
+  static double _roundToTen(double value) =>
+      (((value + 0.0001).floor() + 5) ~/ 10 * 10).toDouble();
+
+  static double _surchargeRate(double taxableIncome, bool isNewRegime) {
     if (taxableIncome <= 5000000) return 0;
-    if (taxableIncome <= 10000000) return tax * 0.10;
-    if (taxableIncome <= 20000000) return tax * 0.15;
-    // New Regime: surcharge capped at 25% (since FY 2023-24)
-    if (isNewRegime) return tax * 0.25;
-    if (taxableIncome <= 50000000) return tax * 0.25;
-    return tax * 0.37;
+    if (taxableIncome <= 10000000) return 0.10;
+    if (taxableIncome <= 20000000) return 0.15;
+    // The new regime stops at 25%
+    if (taxableIncome <= 50000000 || isNewRegime) return 0.25;
+    return 0.37;
   }
 
-  /// NEW REGIME for FY 2025-26
+  /// Surcharge after marginal relief: crossing a surcharge limit can't add more
+  /// to the bill than the income earned above that limit.
+  static double _calculateSurcharge(double tax, double taxableIncome, {bool isNewRegime = false}) {
+    final double rate = _surchargeRate(taxableIncome, isNewRegime);
+    if (rate == 0) return 0;
+
+    double limit = 5000000;
+    for (final double step in const [10000000.0, 20000000.0, 50000000.0]) {
+      if (taxableIncome > step) limit = step;
+    }
+    final double taxAtLimit = _calculateSlabTax(limit, isNewRegime ? newRegimeSlabs : oldRegimeSlabs);
+    final double maxPayable =
+        taxAtLimit * (1 + _surchargeRate(limit, isNewRegime)) + (taxableIncome - limit);
+
+    return max(min(tax * rate, maxPayable - tax), 0);
+  }
+
+  /// NEW REGIME for FY 2026-27
   static TaxResult calculateNewRegime({
     required double grossSalary,
     double otherIncome = 0,
   }) {
     double grossIncome = grossSalary + otherIncome;
-    double stdDeduction = 75000;
-    double taxableIncome = max(grossIncome - stdDeduction, 0);
+    // Allowed against salary only, so never more than the salary itself
+    double stdDeduction = min(newStandardDeduction, grossSalary);
+    double taxableIncome = _roundToTen(max(grossIncome - stdDeduction, 0));
 
     double taxBeforeRebate = _calculateSlabTax(taxableIncome, newRegimeSlabs);
 
-    // Section 87A: If taxable income <= 12,00,000, rebate up to 60,000
+    // Section 156(2): no tax up to 12,00,000. Just above it, the rebate brings
+    // the tax down to the income earned over 12,00,000 (marginal relief).
     double rebate = 0;
-    if (taxableIncome <= 1200000) {
-      rebate = min(taxBeforeRebate, 60000);
+    if (taxableIncome <= newRebateLimit) {
+      rebate = min(taxBeforeRebate, newRebateMax);
+    } else {
+      rebate = max(taxBeforeRebate - (taxableIncome - newRebateLimit), 0);
     }
 
     double taxAfterRebate = max(taxBeforeRebate - rebate, 0);
     double surcharge = _calculateSurcharge(taxAfterRebate, taxableIncome, isNewRegime: true);
     double cess = (taxAfterRebate + surcharge) * 0.04;
-    double totalTax = taxAfterRebate + surcharge + cess;
+    double totalTax = _roundToTen(taxAfterRebate + surcharge + cess);
 
     return TaxResult(
       grossIncome: grossIncome,
@@ -104,7 +152,7 @@ class TaxEngine {
       totalDeductions: stdDeduction,
       taxableIncome: taxableIncome,
       taxBeforeRebate: taxBeforeRebate,
-      rebate87A: rebate,
+      rebate: rebate,
       taxAfterRebate: taxAfterRebate,
       surcharge: surcharge,
       cess: cess,
@@ -113,7 +161,7 @@ class TaxEngine {
     );
   }
 
-  /// OLD REGIME for FY 2025-26
+  /// OLD REGIME for FY 2026-27
   static TaxResult calculateOldRegime({
     required double grossSalary,
     double otherIncome = 0,
@@ -127,7 +175,7 @@ class TaxEngine {
     double deduction80TTA = 0,
   }) {
     double grossIncome = grossSalary + otherIncome;
-    double stdDeduction = 50000;
+    double stdDeduction = min(oldStandardDeduction, grossSalary);
 
     double ded80C = min(deduction80C, 150000);
     double ded80D = min(deduction80D, 75000);
@@ -141,20 +189,21 @@ class TaxEngine {
     double totalDeductions =
         stdDeduction + ded80C + ded80D + dedNPS + dedHomeLoan + hraExemption +
         ded80G + ded80E + ded80TTA;
-    double taxableIncome = max(grossIncome - totalDeductions, 0);
+    double taxableIncome = _roundToTen(max(grossIncome - totalDeductions, 0));
 
     double taxBeforeRebate = _calculateSlabTax(taxableIncome, oldRegimeSlabs);
 
-    // Section 87A (Old): If taxable income <= 5,00,000, rebate up to 12,500
+    // Section 156(1): rebate up to 12,500 if taxable income <= 5,00,000.
+    // The old regime has no marginal relief above that.
     double rebate = 0;
-    if (taxableIncome <= 500000) {
-      rebate = min(taxBeforeRebate, 12500);
+    if (taxableIncome <= oldRebateLimit) {
+      rebate = min(taxBeforeRebate, oldRebateMax);
     }
 
     double taxAfterRebate = max(taxBeforeRebate - rebate, 0);
     double surcharge = _calculateSurcharge(taxAfterRebate, taxableIncome);
     double cess = (taxAfterRebate + surcharge) * 0.04;
-    double totalTax = taxAfterRebate + surcharge + cess;
+    double totalTax = _roundToTen(taxAfterRebate + surcharge + cess);
 
     return TaxResult(
       grossIncome: grossIncome,
@@ -162,7 +211,7 @@ class TaxEngine {
       totalDeductions: totalDeductions,
       taxableIncome: taxableIncome,
       taxBeforeRebate: taxBeforeRebate,
-      rebate87A: rebate,
+      rebate: rebate,
       taxAfterRebate: taxAfterRebate,
       surcharge: surcharge,
       cess: cess,

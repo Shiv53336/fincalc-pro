@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import '../constants/colors.dart';
+import '../engine/tax_engine.dart';
 import 'income_tax_screen.dart';
 import 'sip_calculator.dart';
 import 'emi_calculator.dart';
@@ -165,7 +166,7 @@ class _HomeScreenState extends State<HomeScreen> {
           sliver: SliverGrid.count(
             crossAxisCount: 2, mainAxisSpacing: 12, crossAxisSpacing: 12, childAspectRatio: 1.15,
             children: [
-              _QuickCard(icon: Icons.receipt_long_rounded, label: 'Income Tax', sub: 'Old vs New Regime', color: AppColors.accent,
+              _QuickCard(icon: Icons.receipt_long_rounded, label: 'Income Tax', sub: TaxEngine.fyLabel, color: AppColors.accent,
                   onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const IncomeTaxInputScreen()))),
               _QuickCard(icon: Icons.show_chart_rounded, label: 'SIP Calculator', sub: 'Mutual Fund Returns', color: AppColors.success,
                   onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const SipCalculatorScreen()))),
@@ -214,7 +215,7 @@ class _HomeScreenState extends State<HomeScreen> {
           sliver: SliverList(delegate: SliverChildListDelegate([
             _ListTile(icon: Icons.child_care_rounded, label: 'SSY Calculator', desc: 'Sukanya Samriddhi — EEE Tax-Free', color: AppColors.purple,
                 onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const SsyCalculatorScreen()))),
-            _ListTile(icon: Icons.lock_clock_rounded, label: 'ELSS Calculator', desc: '3-yr Lock-in · 80C Tax Saving', color: AppColors.success,
+            _ListTile(icon: Icons.lock_clock_rounded, label: 'ELSS Calculator', desc: '3-yr Lock-in · Old Regime Tax Saving', color: AppColors.success,
                 onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const ElssCalculatorScreen()))),
           ])),
         ),

@@ -23,7 +23,7 @@ class TaxPdfGenerator {
     await PdfService.generateAndShare(
       context,
       title: 'Income Tax Comparison',
-      subtitle: 'FY 2025-26 | Old vs New Regime',
+      subtitle: '${TaxEngine.fyLabel} | Old vs New Regime',
       filename: 'tax_comparison_${DateTime.now().millisecondsSinceEpoch}.pdf',
       content: [
         // Recommendation banner
@@ -41,7 +41,7 @@ class TaxPdfGenerator {
             ),
             pw.SizedBox(height: 2),
             pw.Text(
-              'Based on gross income of ${formatRupee(newResult.grossIncome)} for FY 2025-26',
+              'Based on gross income of ${formatRupee(newResult.grossIncome)} for ${TaxEngine.fyLabel}',
               style: const pw.TextStyle(color: _textMed, fontSize: 9),
             ),
           ]),
@@ -66,7 +66,7 @@ class TaxPdfGenerator {
         PdfService.card(children: [_breakdown(oldResult)]),
 
         // Tax Slabs Reference
-        PdfService.sectionTitle('FY 2025-26 Tax Slabs'),
+        PdfService.sectionTitle('${TaxEngine.fyLabel} Tax Slabs'),
         pw.Row(crossAxisAlignment: pw.CrossAxisAlignment.start, children: [
           pw.Expanded(child: _slabCard('New Regime', [
             ['Up to 4L', '0%'], ['4L - 8L', '5%'], ['8L - 12L', '10%'],
@@ -83,10 +83,12 @@ class TaxPdfGenerator {
         PdfService.card(children: [
           pw.Text('Key Notes', style: pw.TextStyle(color: _navy, fontSize: 11, fontWeight: pw.FontWeight.bold)),
           pw.SizedBox(height: 6),
-          _note('New Regime: Std deduction Rs.75,000. Section 87A rebate up to Rs.60,000 (taxable income up to Rs.12L).'),
-          _note('Old Regime: Std deduction Rs.50,000. Section 87A rebate up to Rs.12,500 (taxable income up to Rs.5L).'),
+          _note('New Regime: Std deduction Rs.75,000. Section 156 rebate up to Rs.60,000 (taxable income up to Rs.12L), with marginal relief just above Rs.12L.'),
+          _note('Old Regime: Std deduction Rs.50,000. Section 156 rebate up to Rs.12,500 (taxable income up to Rs.5L).'),
           _note('Health & Education Cess: 4% on tax + surcharge in both regimes.'),
-          _note('Surcharge applicable on income above Rs.50L (10-37% based on income level).'),
+          _note('Surcharge applies above Rs.50L: 10-25% in the New Regime, 10-37% in the Old Regime, less marginal relief.'),
+          _note('Section numbers are from the Income-tax Act, 2025, in force from 1 April 2026.'),
+          _note('For resident individuals below 60. Income taxed at special rates, such as capital gains, is not covered.'),
         ]),
       ],
     );
@@ -99,7 +101,7 @@ class TaxPdfGenerator {
       PdfService.tableRow('Standard Deduction', '- ${formatRupee(r.standardDeduction)}', i++),
     ];
     if (r.totalDeductions > r.standardDeduction) {
-      rows.add(PdfService.tableRow('Other Deductions (80C/D/CCD/24b)',
+      rows.add(PdfService.tableRow('Other Deductions (123, 126, 124, 22 etc.)',
           '- ${formatRupee(r.totalDeductions - r.standardDeduction)}', i++));
     }
     rows.addAll([
@@ -107,8 +109,8 @@ class TaxPdfGenerator {
       PdfService.tableRow('Taxable Income', formatRupee(r.taxableIncome), i++, bold: true),
       PdfService.tableRow('Tax on Income (slabs)', formatRupee(r.taxBeforeRebate), i++),
     ]);
-    if (r.rebate87A > 0) {
-      rows.add(PdfService.tableRow('Section 87A Rebate', '- ${formatRupee(r.rebate87A)}', i++, valueColor: _success));
+    if (r.rebate > 0) {
+      rows.add(PdfService.tableRow('Section 156 Rebate', '- ${formatRupee(r.rebate)}', i++, valueColor: _success));
     }
     if (r.surcharge > 0) {
       rows.add(PdfService.tableRow('Surcharge', formatRupee(r.surcharge), i++));

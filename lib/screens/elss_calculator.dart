@@ -67,8 +67,8 @@ class _ElssCalculatorScreenState extends State<ElssCalculatorScreen> {
               const Text('🔒', style: TextStyle(fontSize: 20)),
               const SizedBox(width: 10),
               const Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                Text('3-Year Lock-in · Section 80C', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: AppColors.accent)),
-                Text('Shortest lock-in among 80C instruments. Market-linked returns.', style: TextStyle(fontSize: 11, color: AppColors.textMed)),
+                Text('3-Year Lock-in · Section 123 (was 80C)', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: AppColors.accent)),
+                Text('Tax saving needs the Old Regime. Returns are market-linked.', style: TextStyle(fontSize: 11, color: AppColors.textMed)),
               ])),
             ]),
           ),

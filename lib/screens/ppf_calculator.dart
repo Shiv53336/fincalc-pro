@@ -50,7 +50,7 @@ class _PpfCalculatorScreenState extends State<PpfCalculatorScreen> {
             Container(
               padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
               decoration: BoxDecoration(color: const Color(0xFF48BB78).withOpacity(0.2), borderRadius: BorderRadius.circular(8)),
-              child: Text('🎯 100% Tax-Free Returns under Section 80C', style: const TextStyle(color: Color(0xFF48BB78), fontSize: 11, fontWeight: FontWeight.w600)),
+              child: Text('🎯 100% Tax-Free Returns · Section 123 (was 80C)', style: const TextStyle(color: Color(0xFF48BB78), fontSize: 11, fontWeight: FontWeight.w600)),
             ),
             const SizedBox(height: 16),
             Row(mainAxisAlignment: MainAxisAlignment.spaceAround, children: [

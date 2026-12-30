@@ -99,7 +99,7 @@ class _FinancialHealthScoreScreenState extends State<FinancialHealthScoreScreen>
     // 6. Tax Optimization (max 10)
     final double taxScore = _has80C ? 10 : 0;
     score += taxScore;
-    params.add(_ScoreParam('Tax Optimization', taxScore, 10, _has80C ? '80C fully utilized' : '80C not utilized'));
+    params.add(_ScoreParam('Tax Optimization', taxScore, 10, _has80C ? 'Section 123 (was 80C) fully used' : 'Section 123 (was 80C) not used'));
 
     // Rating
     String rating;
@@ -139,7 +139,7 @@ class _FinancialHealthScoreScreenState extends State<FinancialHealthScoreScreen>
       case 'Investment Rate': return 'Invest at least 20% of income in SIP/ELSS/NPS for wealth creation.';
       case 'Emergency Fund': return 'Build an emergency fund of 6 months\' expenses in liquid instruments.';
       case 'Insurance Coverage': return 'Get health insurance (min Rs.5L cover) and term life insurance.';
-      case 'Tax Optimization': return 'Utilize Section 80C limit (Rs.1.5L) via PPF, ELSS, NPS, LIC.';
+      case 'Tax Optimization': return 'In the Old Regime, use the section 123 (was 80C) limit of Rs.1.5L via PPF, ELSS, NPS, LIC.';
       default: return 'Improve $name for a better score.';
     }
   }
@@ -320,7 +320,7 @@ class _InputSection extends StatelessWidget {
           const SizedBox(height: 8),
           _Toggle('Life Insurance / Term Plan', '🛡', hasLife, onLifeChanged),
           const SizedBox(height: 8),
-          _Toggle('Section 80C Fully Utilized', '💰', has80C, on80CChanged),
+          _Toggle('Section 123 (was 80C) Fully Used', '💰', has80C, on80CChanged),
         ]),
       ),
     ]);

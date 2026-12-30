@@ -54,6 +54,9 @@ class _TaxResultsScreenState extends State<TaxResultsScreen> {
       body: SingleChildScrollView(
         padding: const EdgeInsets.all(16),
         child: Column(children: [
+          const Text('${TaxEngine.fyLabel} (${TaxEngine.periodLabel})',
+              style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: AppColors.textMed)),
+          const SizedBox(height: 12),
           // Recommendation Banner
           Container(
             padding: const EdgeInsets.all(16),
@@ -144,7 +147,7 @@ class _TaxResultsScreenState extends State<TaxResultsScreen> {
     final bool newBetter = widget.newResult.totalTax <= widget.oldResult.totalTax;
     final double savings = (widget.newResult.totalTax - widget.oldResult.totalTax).abs();
     final String text =
-        '📊 My Tax Comparison (FY 2025-26)\n\n'
+        '📊 My Tax Comparison (${TaxEngine.fyLabel})\n\n'
         '✅ Recommended: ${newBetter ? "New" : "Old"} Regime — saves ${formatRupee(savings)}\n\n'
         '🆕 New Regime Tax: ${formatRupee(widget.newResult.totalTax)}\n'
         '🏛 Old Regime Tax: ${formatRupee(widget.oldResult.totalTax)}\n'
@@ -185,7 +188,7 @@ class _RegimeCard extends StatelessWidget {
           DetailRow(label: 'Other Ded.', value: '- ${formatRupee(result.totalDeductions - result.standardDeduction)}'),
         DetailRow(label: 'Taxable', value: formatRupee(result.taxableIncome)),
         DetailRow(label: 'Tax (slabs)', value: formatRupee(result.taxBeforeRebate)),
-        if (result.rebate87A > 0) DetailRow(label: 'Rebate 87A', value: '- ${formatRupee(result.rebate87A)}'),
+        if (result.rebate > 0) DetailRow(label: 'Rebate (s.156)', value: '- ${formatRupee(result.rebate)}'),
         if (result.cess > 0) DetailRow(label: 'Cess (4%)', value: formatRupee(result.cess)),
         if (result.surcharge > 0) DetailRow(label: 'Surcharge', value: formatRupee(result.surcharge)),
       ]),

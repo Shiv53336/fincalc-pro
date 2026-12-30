@@ -32,19 +32,19 @@ class _SmartTaxOptimizerScreenState extends State<SmartTaxOptimizerScreen> {
 
     TaxResult r1 = TaxEngine.calculateOldRegime(grossSalary: _salary, deduction80C: 150000);
     double s1 = base.totalTax - r1.totalTax;
-    if (s1 > 0) recs.add(_Rec(1, 'Max out 80C (Rs.1.5L)', 'Invest in ELSS, PPF, EPF, or NSC to claim full deduction', s1, 'Not invested'));
+    if (s1 > 0) recs.add(_Rec(1, 'Max out s.123, was 80C (Rs.1.5L)', 'Invest in ELSS, PPF, EPF, or NSC to claim full deduction', s1, 'Not invested'));
 
     TaxResult r2 = TaxEngine.calculateOldRegime(grossSalary: _salary, deduction80C: 150000, deduction80D: 75000);
     double s2 = r1.totalTax - r2.totalTax;
-    if (s2 > 0) recs.add(_Rec(2, 'Health Insurance (80D)', 'Rs.25K self + Rs.50K parents (senior) = Rs.75K deduction', s2, 'Recommended'));
+    if (s2 > 0) recs.add(_Rec(2, 'Health Insurance (s.126, was 80D)', 'Rs.25K self + Rs.50K parents (senior) = Rs.75K deduction', s2, 'Recommended'));
 
     TaxResult r3 = TaxEngine.calculateOldRegime(grossSalary: _salary, deduction80C: 150000, deduction80D: 75000, deductionNPS: 50000);
     double s3 = r2.totalTax - r3.totalTax;
-    if (s3 > 0) recs.add(_Rec(3, 'NPS Contribution (80CCD)', 'Extra Rs.50,000 deduction over 80C. Great for retirement.', s3, 'Not started'));
+    if (s3 > 0) recs.add(_Rec(3, 'NPS (s.124, was 80CCD)', 'Extra Rs.50,000 deduction over section 123. Great for retirement.', s3, 'Not started'));
 
     TaxResult r4 = TaxEngine.calculateOldRegime(grossSalary: _salary, deduction80C: 150000, deduction80D: 75000, deductionNPS: 50000, homeLoanInterest: 200000);
     double s4 = r3.totalTax - r4.totalTax;
-    if (s4 > 0) recs.add(_Rec(4, 'Home Loan Interest (24b)', 'Up to Rs.2L deduction on home loan interest', s4, 'If applicable'));
+    if (s4 > 0) recs.add(_Rec(4, 'Home Loan Interest (s.22, was 24b)', 'Up to Rs.2L deduction on home loan interest', s4, 'If applicable'));
 
     return recs;
   }
@@ -86,7 +86,7 @@ class _SmartTaxOptimizerScreenState extends State<SmartTaxOptimizerScreen> {
             const SizedBox(height: 12),
             Container(padding: const EdgeInsets.all(12),
                 decoration: BoxDecoration(color: AppColors.borderLight, borderRadius: BorderRadius.circular(10)),
-                child: const Text('⚠️ These are estimates based on Old Regime with maximum deductions. Actual savings depend on your tax slab. Consult a tax professional.',
+                child: const Text('⚠️ These are ${TaxEngine.fyLabel} estimates based on Old Regime with maximum deductions. Actual savings depend on your tax slab. Consult a tax professional.',
                     style: TextStyle(fontSize: 10, color: AppColors.textLight, height: 1.5))),
           ] else
             const Center(child: Padding(padding: EdgeInsets.only(top: 40),

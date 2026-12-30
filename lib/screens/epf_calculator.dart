@@ -12,7 +12,7 @@ class EpfCalculatorScreen extends StatefulWidget {
 
 class _EpfCalculatorScreenState extends State<EpfCalculatorScreen> {
   double _basicDA = 30000; // Monthly basic + DA
-  double _rate = 8.25; // Current EPF rate 2024-25
+  double _rate = 8.25; // Latest declared EPF rate, for 2025-26
   double _currentAge = 28;
   double _retireAge = 58;
   double _currentBalance = 0;
@@ -89,7 +89,7 @@ class _EpfCalculatorScreenState extends State<EpfCalculatorScreen> {
             padding: const EdgeInsets.all(12),
             decoration: BoxDecoration(color: AppColors.accentLight, borderRadius: BorderRadius.circular(10)),
             child: const Text(
-              'ℹ️ EPF rate: 8.25% (FY 2024-25). Employee contributes 12% of Basic+DA. '
+              'ℹ️ EPF rate: 8.25% (FY 2025-26, the latest declared). Employee contributes 12% of Basic+DA. '
               'Employer contributes 12% — split as 8.33% to EPS (pension, max Rs.15K salary) and 3.67% to EPF. '
               'EPF withdrawal is tax-free after 5 years of continuous service.',
               style: TextStyle(fontSize: 10, color: AppColors.textMed, height: 1.5),

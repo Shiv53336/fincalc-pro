@@ -11,11 +11,12 @@ class GstCalculatorScreen extends StatefulWidget {
 
 class _GstCalculatorScreenState extends State<GstCalculatorScreen> {
   final _amountCtrl = TextEditingController(text: '10000');
-  int _rateIndex = 2; // 0=5%, 1=12%, 2=18%, 3=28%
+  int _rateIndex = 1; // 0=5%, 1=18%, 2=40%
   int _type = 0; // 0 = Exclusive (add GST), 1 = Inclusive (extract GST)
   int _supplyType = 0; // 0 = Intra-state (CGST+SGST), 1 = Inter-state (IGST)
 
-  final List<double> _rates = [5, 12, 18, 28];
+  // 12% and 28% were dropped in the GST reform of September 2025
+  final List<double> _rates = [5, 18, 40];
 
   double get _amount => double.tryParse(_amountCtrl.text.replaceAll(',', '')) ?? 0;
   double get _gstRate => _rates[_rateIndex];
@@ -53,11 +54,11 @@ class _GstCalculatorScreenState extends State<GstCalculatorScreen> {
           // GST Rate
           const Text('GST Rate', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: AppColors.text)),
           const SizedBox(height: 8),
-          Row(children: List.generate(4, (i) => Expanded(
+          Row(children: List.generate(_rates.length, (i) => Expanded(
             child: GestureDetector(
               onTap: () => setState(() => _rateIndex = i),
               child: Container(
-                margin: EdgeInsets.only(right: i < 3 ? 8 : 0),
+                margin: EdgeInsets.only(right: i < _rates.length - 1 ? 8 : 0),
                 padding: const EdgeInsets.symmetric(vertical: 14),
                 decoration: BoxDecoration(
                   color: _rateIndex == i ? AppColors.primary : Colors.white,

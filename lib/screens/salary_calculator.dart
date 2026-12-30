@@ -33,14 +33,14 @@ class _SalaryCalculatorScreenState extends State<SalaryCalculatorScreen> {
 
     // Standard CTC breakdown
     _basic = _ctc * 0.40; // 40% of CTC
-    _hra = _basic * 0.50; // 50% of basic (metro)
+    _hra = _basic * (_isMetro ? 0.50 : 0.40); // 50% of basic (metro), else 40%
     _employerPF = min(_basic * 0.12, 21600 * 12 / 12 * 12); // 12% of basic (capped at Rs.1800/mo for EPS portion)
     _employerPF = _basic * 0.12; // Full 12% employer contribution
     _specialAllowance = _ctc - _basic - _hra - _employerPF;
 
     // Deductions
     _employeePF = _basic * 0.12; // 12% of basic
-    _professionalTax = 2500 * 12; // Rs.2,500/month (Maharashtra)
+    _professionalTax = 2500; // Rs.2,500 a year is the most any state can charge (Article 276)
 
     // Income tax (New Regime)
     TaxResult taxResult = TaxEngine.calculateNewRegime(grossSalary: _ctc - _employerPF);
@@ -123,8 +123,8 @@ class _SalaryCalculatorScreenState extends State<SalaryCalculatorScreen> {
             // Deductions Breakdown
             _BreakdownCard(title: 'Deductions (Annual)', rows: [
               _BRow('Employee PF', formatRupee(_employeePF), '12% of Basic'),
-              _BRow('Professional Tax', formatRupee(_professionalTax), 'Rs.2,500/mo'),
-              _BRow('Income Tax (New)', formatRupee(_incomeTax), 'FY 2025-26'),
+              _BRow('Professional Tax', formatRupee(_professionalTax), 'Max a year'),
+              _BRow('Income Tax (New)', formatRupee(_incomeTax), TaxEngine.fyLabel),
             ], total: _BRow('Total Deductions', formatRupee(_employeePF + _professionalTax + _incomeTax), '')),
 
             const SizedBox(height: 12),
@@ -143,7 +143,7 @@ class _SalaryCalculatorScreenState extends State<SalaryCalculatorScreen> {
               decoration: BoxDecoration(color: AppColors.borderLight, borderRadius: BorderRadius.circular(10)),
               child: const Text(
                 '⚠️ This is an approximate calculation. Actual take-home depends on your specific CTC structure, '
-                'bonus components, flexible benefits, and tax deductions. Tax calculated under New Regime (FY 2025-26).',
+                'bonus components, flexible benefits, and tax deductions. Tax calculated under New Regime (${TaxEngine.fyLabel}).',
                 style: TextStyle(fontSize: 10, color: AppColors.textLight, height: 1.5),
               ),
             ),

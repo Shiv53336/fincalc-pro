@@ -66,21 +66,17 @@ class _IncomeTaxInputScreenState extends State<IncomeTaxInputScreen> {
       body: SingleChildScrollView(
         padding: const EdgeInsets.all(16),
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          // FY Selector
-          Row(children: [
-            _buildChip('FY 2025-26', true, null),
-            const SizedBox(width: 8),
-            Expanded(child: Tooltip(
-              message: 'Coming soon',
-              child: Container(
-                padding: const EdgeInsets.symmetric(vertical: 12),
-                decoration: BoxDecoration(color: AppColors.bg, borderRadius: BorderRadius.circular(10),
-                    border: Border.all(color: AppColors.borderLight)),
-                alignment: Alignment.center,
-                child: const Text('FY 2026-27', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: AppColors.textLight)),
-              ),
-            )),
-          ]),
+          // Year the rules are for
+          Container(
+            width: double.infinity,
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+            decoration: BoxDecoration(color: AppColors.accent, borderRadius: BorderRadius.circular(10)),
+            child: const Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Text(TaxEngine.fyLabel, style: TextStyle(fontSize: 15, fontWeight: FontWeight.w700, color: Colors.white)),
+              SizedBox(height: 2),
+              Text('${TaxEngine.taxYearLabel} · ${TaxEngine.periodLabel}', style: TextStyle(fontSize: 11, color: Colors.white)),
+            ]),
+          ),
           const SizedBox(height: 16),
           SegmentedTab(labels: const ['New Regime', 'Old Regime'], selectedIndex: _regimeIndex,
               onChanged: (i) => setState(() => _regimeIndex = i)),
@@ -108,14 +104,14 @@ class _IncomeTaxInputScreenState extends State<IncomeTaxInputScreen> {
           if (_regimeIndex == 1) ...[
             const Text('Deductions (Old Regime)', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600, color: AppColors.text)),
             const SizedBox(height: 12),
-            DeductionInput(controller: _ded80CCtrl, label: 'Section 80C', maxLabel: 'Rs.1.5L'),
-            DeductionInput(controller: _ded80DCtrl, label: 'Section 80D (Health Ins.)', maxLabel: 'Rs.75K'),
-            DeductionInput(controller: _dedNPSCtrl, label: 'NPS - 80CCD(1B)', maxLabel: 'Rs.50K'),
-            DeductionInput(controller: _homeLoanCtrl, label: 'Home Loan Interest (24b)', maxLabel: 'Rs.2L'),
+            DeductionInput(controller: _ded80CCtrl, label: 'Investments (s.123, was 80C)', maxLabel: 'Rs.1.5L'),
+            DeductionInput(controller: _ded80DCtrl, label: 'Health Insurance (s.126, was 80D)', maxLabel: 'Rs.75K'),
+            DeductionInput(controller: _dedNPSCtrl, label: 'NPS (s.124(3), was 80CCD(1B))', maxLabel: 'Rs.50K'),
+            DeductionInput(controller: _homeLoanCtrl, label: 'Home Loan Interest (s.22, was 24b)', maxLabel: 'Rs.2L'),
             DeductionInput(controller: _hraCtrl, label: 'HRA Exemption', maxLabel: 'Actuals'),
-            DeductionInput(controller: _ded80GCtrl, label: 'Section 80G (Donations)', maxLabel: 'No limit'),
-            DeductionInput(controller: _ded80ECtrl, label: 'Section 80E (Edu. Loan Interest)', maxLabel: 'No limit'),
-            DeductionInput(controller: _ded80TTACtrl, label: 'Section 80TTA (Savings Interest)', maxLabel: 'Rs.10K'),
+            DeductionInput(controller: _ded80GCtrl, label: 'Donations (s.133, was 80G)', maxLabel: 'Eligible amt'),
+            DeductionInput(controller: _ded80ECtrl, label: 'Edu. Loan Interest (s.129, was 80E)', maxLabel: 'No limit'),
+            DeductionInput(controller: _ded80TTACtrl, label: 'Savings Interest (s.153, was 80TTA)', maxLabel: 'Rs.10K'),
             const SizedBox(height: 12),
           ],
           SizedBox(
@@ -131,19 +127,14 @@ class _IncomeTaxInputScreenState extends State<IncomeTaxInputScreen> {
                   child: const Text('Calculate Tax →')),
             ),
           ),
+          const SizedBox(height: 12),
+          const Text(
+            'For resident individuals below 60. Capital gains and lottery winnings are taxed at special rates and are not covered.',
+            style: TextStyle(fontSize: 11, color: AppColors.textLight, height: 1.5),
+          ),
           const SizedBox(height: 24),
         ]),
       ),
     );
-  }
-
-  Widget _buildChip(String text, bool selected, VoidCallback? onTap) {
-    return Expanded(child: GestureDetector(onTap: onTap, child: Container(
-      padding: const EdgeInsets.symmetric(vertical: 12),
-      decoration: BoxDecoration(color: selected ? AppColors.accent : Colors.white, borderRadius: BorderRadius.circular(10),
-          border: Border.all(color: selected ? AppColors.accent : AppColors.border)),
-      alignment: Alignment.center,
-      child: Text(text, style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: selected ? Colors.white : AppColors.textMed)),
-    )));
   }
 }

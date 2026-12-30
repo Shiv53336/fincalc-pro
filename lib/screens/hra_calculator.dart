@@ -1,5 +1,7 @@
 import 'dart:math';
 import 'package:flutter/material.dart';
+import '../constants/colors.dart';
+import '../engine/tax_engine.dart';
 import '../utils/formatters.dart';
 import '../widgets/shared_widgets.dart';
 
@@ -37,8 +39,14 @@ class _HraCalculatorScreenState extends State<HraCalculatorScreen> {
         StyledInput(controller: _hraCtrl, label: 'HRA Received (Annual)'),
         StyledInput(controller: _rentCtrl, label: 'Rent Paid (Annual)'),
         const SizedBox(height: 12),
-        SegmentedTab(labels: const ['Metro (50%)', 'Non-Metro (40%)'], selectedIndex: _isMetro ? 0 : 1,
+        SegmentedTab(labels: const ['8 Metros (50%)', 'Other Cities (40%)'], selectedIndex: _isMetro ? 0 : 1,
             onChanged: (i) => setState(() => _isMetro = i == 0)),
+        const SizedBox(height: 8),
+        const Text(
+          '${TaxEngine.fyLabel}: the 50% limit applies in Mumbai, Delhi, Kolkata, Chennai, Bengaluru, Hyderabad, Pune and Ahmedabad. '
+          'HRA is exempt only if you choose the Old Regime.',
+          style: TextStyle(fontSize: 11, color: AppColors.textLight, height: 1.5),
+        ),
         const SizedBox(height: 20),
         SizedBox(width: double.infinity, child: ElevatedButton(onPressed: _calc, child: const Text('Calculate HRA →'))),
         const SizedBox(height: 20),
