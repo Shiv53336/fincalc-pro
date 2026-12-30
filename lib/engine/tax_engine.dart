@@ -7,7 +7,20 @@ class TaxSlab {
   const TaxSlab(this.lower, this.upper, this.rate);
 }
 
+/// One line taken off the income, in the order it is shown.
+class TaxLine {
+  final String label;
+  final double amount;
+  const TaxLine(this.label, this.amount);
+}
+
+/// The First Schedule gives a larger tax-free amount from 60 and from 80. It
+/// matters in the Old Regime only.
+enum AgeGroup { below60, from60, from80 }
+
 class TaxResult {
+  /// What was taken off, line by line. Adds up to [totalDeductions].
+  final List<TaxLine> lines;
   final double grossIncome;
   final double standardDeduction;
   final double totalDeductions;
@@ -23,6 +36,7 @@ class TaxResult {
   final String regime;
 
   const TaxResult({
+    this.lines = const [],
     required this.grossIncome,
     required this.standardDeduction,
     required this.totalDeductions,
@@ -37,7 +51,7 @@ class TaxResult {
   });
 }
 
-/// Income tax for a resident individual below 60, for FY 2026-27.
+/// Income tax for a resident individual, for FY 2026-27.
 ///
 /// From 1 April 2026 the Income-tax Act, 2025 applies, and it calls the year a
 /// "tax year". Rates: section 202 (new regime) and the First Schedule to the
@@ -78,6 +92,25 @@ class TaxEngine {
     TaxSlab(1000000, double.infinity, 0.30),
   ];
 
+  static const List<TaxSlab> oldRegimeSlabs60 = [
+    TaxSlab(0, 300000, 0.00),
+    TaxSlab(300000, 500000, 0.05),
+    TaxSlab(500000, 1000000, 0.20),
+    TaxSlab(1000000, double.infinity, 0.30),
+  ];
+
+  static const List<TaxSlab> oldRegimeSlabs80 = [
+    TaxSlab(0, 500000, 0.00),
+    TaxSlab(500000, 1000000, 0.20),
+    TaxSlab(1000000, double.infinity, 0.30),
+  ];
+
+  static List<TaxSlab> oldSlabsFor(AgeGroup age) => switch (age) {
+        AgeGroup.below60 => oldRegimeSlabs,
+        AgeGroup.from60 => oldRegimeSlabs60,
+        AgeGroup.from80 => oldRegimeSlabs80,
+      };
+
   static double _calculateSlabTax(double taxableIncome, List<TaxSlab> slabs) {
     double tax = 0;
     for (final slab in slabs) {
@@ -105,7 +138,7 @@ class TaxEngine {
 
   /// Surcharge after marginal relief: crossing a surcharge limit can't add more
   /// to the bill than the income earned above that limit.
-  static double _calculateSurcharge(double tax, double taxableIncome, {bool isNewRegime = false}) {
+  static double _calculateSurcharge(double tax, double taxableIncome, List<TaxSlab> slabs, {bool isNewRegime = false}) {
     final double rate = _surchargeRate(taxableIncome, isNewRegime);
     if (rate == 0) return 0;
 
@@ -113,22 +146,49 @@ class TaxEngine {
     for (final double step in const [10000000.0, 20000000.0, 50000000.0]) {
       if (taxableIncome > step) limit = step;
     }
-    final double taxAtLimit = _calculateSlabTax(limit, isNewRegime ? newRegimeSlabs : oldRegimeSlabs);
+    final double taxAtLimit = _calculateSlabTax(limit, slabs);
     final double maxPayable =
         taxAtLimit * (1 + _surchargeRate(limit, isNewRegime)) + (taxableIncome - limit);
 
     return max(min(tax * rate, maxPayable - tax), 0);
   }
 
+  /// The most an employer's NPS payment can take off, as a part of basic pay
+  /// plus dearness allowance (section 124; private employers in the Old Regime).
+  static const double employerNpsNew = 0.14;
+  static const double employerNpsOld = 0.10;
+
+  /// Part of the rent taken off for repairs, whatever was spent (section 22).
+  static const double rentAllowance = 0.30;
+
+  /// The most a loss on house property can take off other income in the Old
+  /// Regime. In the New Regime it takes off nothing.
+  static const double houseLossLimit = 200000;
+
   /// NEW REGIME for FY 2026-27
   static TaxResult calculateNewRegime({
     required double grossSalary,
     double otherIncome = 0,
+    double rent = 0,
+    double rentedHomeInterest = 0,
+    double employerNps = 0,
+    double basicPay = 0,
   }) {
-    double grossIncome = grossSalary + otherIncome;
+    double grossIncome = grossSalary + otherIncome + rent;
     // Allowed against salary only, so never more than the salary itself
     double stdDeduction = min(newStandardDeduction, grossSalary);
-    double taxableIncome = _roundToTen(max(grossIncome - stdDeduction, 0));
+    double dedEmployer = min(employerNps, basicPay * employerNpsNew);
+    // The loan interest can bring the rent down to nothing, but not below.
+    double dedRent = min(rent * rentAllowance, rent);
+    double dedInterest = min(rentedHomeInterest, rent - dedRent);
+    final List<TaxLine> lines = [
+      TaxLine('Standard deduction', stdDeduction),
+      if (dedEmployer > 0) TaxLine('Employer’s NPS', dedEmployer),
+      if (dedRent > 0) TaxLine('30% of rent', dedRent),
+      if (dedInterest > 0) TaxLine('Loan interest, rented home', dedInterest),
+    ];
+    double totalDeductions = lines.fold(0.0, (s, l) => s + l.amount);
+    double taxableIncome = _roundToTen(max(grossIncome - totalDeductions, 0));
 
     double taxBeforeRebate = _calculateSlabTax(taxableIncome, newRegimeSlabs);
 
@@ -142,14 +202,15 @@ class TaxEngine {
     }
 
     double taxAfterRebate = max(taxBeforeRebate - rebate, 0);
-    double surcharge = _calculateSurcharge(taxAfterRebate, taxableIncome, isNewRegime: true);
+    double surcharge = _calculateSurcharge(taxAfterRebate, taxableIncome, newRegimeSlabs, isNewRegime: true);
     double cess = (taxAfterRebate + surcharge) * 0.04;
     double totalTax = _roundToTen(taxAfterRebate + surcharge + cess);
 
     return TaxResult(
+      lines: lines,
       grossIncome: grossIncome,
       standardDeduction: stdDeduction,
-      totalDeductions: stdDeduction,
+      totalDeductions: totalDeductions,
       taxableIncome: taxableIncome,
       taxBeforeRebate: taxBeforeRebate,
       rebate: rebate,
@@ -162,36 +223,68 @@ class TaxEngine {
   }
 
   /// OLD REGIME for FY 2026-27
+  ///
+  /// [healthLimit] and [savingsLimit] depend on who is insured and on age:
+  /// [TaxInput] works them out.
   static TaxResult calculateOldRegime({
     required double grossSalary,
     double otherIncome = 0,
+    double rent = 0,
+    double rentedHomeInterest = 0,
+    double employerNps = 0,
+    double basicPay = 0,
+    double professionalTax = 0,
     double deduction80C = 0,
     double deduction80D = 0,
+    double healthLimit = 75000,
     double deductionNPS = 0,
     double homeLoanInterest = 0,
     double hraExemption = 0,
     double deduction80G = 0,
     double deduction80E = 0,
     double deduction80TTA = 0,
+    double savingsLimit = 10000,
+    AgeGroup age = AgeGroup.below60,
   }) {
-    double grossIncome = grossSalary + otherIncome;
+    double grossIncome = grossSalary + otherIncome + rent;
     double stdDeduction = min(oldStandardDeduction, grossSalary);
 
-    double ded80C = min(deduction80C, 150000);
-    double ded80D = min(deduction80D, 75000);
-    double dedNPS = min(deductionNPS, 50000);
-    double dedHomeLoan = min(homeLoanInterest, 200000);
-    double ded80TTA = min(deduction80TTA, 10000);
+    double dedRent = rent * rentAllowance;
+    // Interest on the home someone lives in is held to 2,00,000. Interest on a
+    // rented-out home is not, but the loss from both can't take more than
+    // 2,00,000 off other income.
+    double dedOwnHome = min(homeLoanInterest, 200000);
+    double dedRentedHome = rentedHomeInterest;
+    final double loss = dedOwnHome + dedRentedHome - (rent - dedRent);
+    if (loss > houseLossLimit) {
+      final double over = loss - houseLossLimit;
+      final double fromRented = min(over, dedRentedHome);
+      dedRentedHome -= fromRented;
+      dedOwnHome -= over - fromRented;
+    }
+
     // 80G and 80E have no fixed upper cap — user enters eligible amount directly
-    double ded80G = deduction80G;
-    double ded80E = deduction80E;
-
-    double totalDeductions =
-        stdDeduction + ded80C + ded80D + dedNPS + dedHomeLoan + hraExemption +
-        ded80G + ded80E + ded80TTA;
+    final List<TaxLine> all = [
+      TaxLine('Standard deduction', stdDeduction),
+      TaxLine('Professional tax', min(professionalTax, 2500)),
+      TaxLine('HRA exemption', hraExemption),
+      TaxLine('Employer’s NPS', min(employerNps, basicPay * employerNpsOld)),
+      TaxLine('30% of rent', dedRent),
+      TaxLine('Loan interest, rented home', dedRentedHome),
+      TaxLine('Home loan interest', dedOwnHome),
+      TaxLine('Investments', min(deduction80C, 150000)),
+      TaxLine('Health insurance', min(deduction80D, healthLimit)),
+      TaxLine('Your own NPS', min(deductionNPS, 50000)),
+      TaxLine('Donations', deduction80G),
+      TaxLine('Education loan interest', deduction80E),
+      TaxLine('Savings interest', min(deduction80TTA, savingsLimit)),
+    ];
+    final List<TaxLine> lines = [for (final l in all) if (l.amount > 0 || l == all.first) l];
+    double totalDeductions = lines.fold(0.0, (s, l) => s + l.amount);
     double taxableIncome = _roundToTen(max(grossIncome - totalDeductions, 0));
+    final List<TaxSlab> slabs = oldSlabsFor(age);
 
-    double taxBeforeRebate = _calculateSlabTax(taxableIncome, oldRegimeSlabs);
+    double taxBeforeRebate = _calculateSlabTax(taxableIncome, slabs);
 
     // Section 156(1): rebate up to 12,500 if taxable income <= 5,00,000.
     // The old regime has no marginal relief above that.
@@ -201,11 +294,12 @@ class TaxEngine {
     }
 
     double taxAfterRebate = max(taxBeforeRebate - rebate, 0);
-    double surcharge = _calculateSurcharge(taxAfterRebate, taxableIncome);
+    double surcharge = _calculateSurcharge(taxAfterRebate, taxableIncome, slabs);
     double cess = (taxAfterRebate + surcharge) * 0.04;
     double totalTax = _roundToTen(taxAfterRebate + surcharge + cess);
 
     return TaxResult(
+      lines: lines,
       grossIncome: grossIncome,
       standardDeduction: stdDeduction,
       totalDeductions: totalDeductions,
