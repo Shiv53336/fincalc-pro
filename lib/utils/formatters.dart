@@ -100,6 +100,21 @@ double? parseAmount(String input) {
   return double.parse(s) * unit;
 }
 
+const String numbersOnlyMessage = 'Type numbers only. 15 lakh is 15,00,000.';
+
+/// The part of [now] that wasn't in [before].
+String _added(String before, String now) {
+  int start = 0, end = 0;
+  final int most = min(before.length, now.length);
+  while (start < most && before[start] == now[start]) {
+    start++;
+  }
+  while (end < most - start && before[before.length - 1 - end] == now[now.length - 1 - end]) {
+    end++;
+  }
+  return now.substring(start, now.length - end);
+}
+
 /// The amount in a box that counts whole rupees.
 double? parseRupees(String input) {
   final double? v = parseAmount(input);
@@ -126,9 +141,14 @@ class IndianAmountFormatter extends TextInputFormatter {
       onProblem?.call(null);
       return const TextEditingValue();
     }
-    final bool typed = (raw.length - oldValue.text.length).abs() <= 1;
+    final String added = _added(oldValue.text, raw);
+    final bool typed = added.length <= 1;
     final String withoutEnding = raw.trim().replaceFirst(RegExp(r'/\s*[-–—=]\s*$'), '');
     if (RegExp(r'[-−–—]').hasMatch(withoutEnding)) return refuse('Amounts can’t be below zero.');
+
+    // A word is read only when it arrives whole. Letter by letter "15 lakh" would
+    // be 15 l, which is 15,00,000, and then 15,00,000 k.
+    if (typed && RegExp(r'[^\d,.\s₹]').hasMatch(added)) return refuse(numbersOnlyMessage);
 
     if (!RegExp(r'^[\d,.]*$').hasMatch(raw)) {
       final double? v = parseAmount(raw);

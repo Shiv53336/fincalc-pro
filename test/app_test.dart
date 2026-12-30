@@ -112,6 +112,50 @@ void main() {
     });
   });
 
+  testWidgets('no page shows a dollar sign, and Premium uses the icons of Home', (t) async {
+    final dollars = {
+      for (final i in [
+        Icons.attach_money, Icons.price_check, Icons.monetization_on, Icons.paid, Icons.request_quote, //
+        Icons.price_change, Icons.currency_exchange, Icons.local_atm, Icons.money, Icons.payments,
+        Icons.attach_money_rounded, Icons.price_check_rounded, Icons.monetization_on_rounded, Icons.paid_rounded, //
+        Icons.request_quote_rounded, Icons.price_change_rounded, Icons.currency_exchange_rounded,
+        Icons.local_atm_rounded, Icons.money_rounded, Icons.payments_rounded,
+      ])
+        i.codePoint
+    };
+    for (final premium in [false, true]) {
+      await setUpPhone(t, height: 6000, premium: premium);
+      for (final name in pages.keys) {
+        await openPage(t, name);
+        final shown = [for (final i in t.widgetList<Icon>(find.byType(Icon))) i.icon?.codePoint];
+        expect(shown.where(dollars.contains), isEmpty, reason: name);
+        expect(find.textContaining(r'$'), findsNothing, reason: name);
+      }
+    }
+    await openPage(t, 'Premium');
+    for (final tool in allTools.where((x) => x.pro)) {
+      expect(find.byIcon(tool.icon), findsOneWidget, reason: tool.name);
+    }
+  });
+
+  testWidgets('with larger text an empty box shows no example that looks typed', (t) async {
+    for (final double text in [1.3, 2]) {
+      await setUpPhone(t, height: 4000, text: text);
+      await openPage(t, 'HRA Exemption');
+      await t.enterText(find.byType(TextField).first, '50000');
+      await tapText(t, 'Calculate HRA');
+      expect(find.textContaining('Enter the rent'), findsOneWidget);
+      expect(find.text('25,000'), findsNothing);
+      expect(find.text('30,000'), findsNothing);
+      for (final name in ['Income Tax', 'Salary Calculator', 'GST Calculator', 'Smart Tax Optimiser']) {
+        await openPage(t, name);
+        for (final box in t.widgetList<TextField>(find.byType(TextField))) {
+          expect(box.decoration!.hintText, isNull, reason: name);
+        }
+      }
+    }
+  });
+
   testWidgets('Settings: name, dark mode, restore, privacy policy and version', (t) async {
     await setUpPhone(t, height: 1400);
     await start(t);

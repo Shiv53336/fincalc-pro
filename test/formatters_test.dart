@@ -64,6 +64,27 @@ void main() {
       expect(parseRupees('9,99,99,99,99,999.99'), maxAmount);
       expect(parseRupees('.'), isNull);
     });
+    test('words typed letter by letter are refused, never read as another amount', () {
+      for (final words in ['15 lakh', '15lakh', '15l', '2 crore', '2cr', '15k', '15 LAKH', '1.5 lakh', '20,000 only']) {
+        String text = '';
+        bool told = false;
+        for (final key in words.split('')) {
+          text = after(text, '$text$key');
+          told = told || said == numbersOnlyMessage;
+        }
+        final String digits = RegExp(r'^[\d,.]+').stringMatch(words)!;
+        expect(text, digits, reason: words);
+        expect(told, isTrue, reason: words);
+      }
+      // Typed in the middle, too.
+      expect(after('15,00,000', '15,0k0,000'), '15,00,000');
+    });
+    test('words that arrive whole are read', () {
+      expect(after('', '15 lakh'), '15,00,000');
+      expect(after('15', '15 lakh'), '15,00,000');
+      expect(after('1,50,000', '15 lakh'), '15,00,000');
+      expect(after('5', '2 crore'), '2,00,00,000');
+    });
     test('paise where they are allowed', () => expect(after('99', '99.5', paise: true), '99.5'));
     test('minus is refused with a reason', () {
       expect(after('', '-5000'), '');

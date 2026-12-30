@@ -15,6 +15,8 @@ class PremiumScreen extends StatelessWidget {
   Widget build(BuildContext context) {
     final c = context.colors;
     final store = PurchaseService();
+    // The same icon as on Home.
+    IconData iconOf(String tool) => allTools.firstWhere((t) => t.name == tool).icon;
     return ListenableBuilder(
       listenable: Listenable.merge([PremiumManager.notifier, store.busy, store.price]),
       builder: (context, _) {
@@ -25,11 +27,11 @@ class PremiumScreen extends StatelessWidget {
             value: premium ? 'You’re Premium' : store.price.value,
             note: premium ? 'Everything below is open, and there are no ads.' : 'Everything below, for good.',
           ),
-          _Feature(Icons.price_check_rounded, c.gold, 'Loan Prepayment',
+          _Feature(iconOf('Loan Prepayment'), c.gold, 'Loan Prepayment',
               'The full table of what you pay and still owe, and a PDF of it.'),
-          _Feature(Icons.flag_rounded, c.accent, 'Goal Planner', 'Save as many goals as you like, each with a yearly table.'),
-          _Feature(Icons.favorite_rounded, c.success, 'Financial Health Score', 'All six parts of your score, with tips.'),
-          _Feature(Icons.compare_arrows_rounded, c.purple, 'Save & Compare',
+          _Feature(iconOf('Goal Planner'), c.accent, 'Goal Planner', 'Save as many goals as you like, each with a yearly table.'),
+          _Feature(iconOf('Financial Health Score'), c.success, 'Financial Health Score', 'All six parts of your score, with tips.'),
+          _Feature(iconOf('Save & Compare'), c.purple, 'Save & Compare',
               'Keep as many calculations as you like and compare two side by side.'),
           _Feature(Icons.picture_as_pdf_rounded, c.accent, 'Unlimited PDFs', 'Free use stops at 3 a month.'),
           _Feature(Icons.block_rounded, c.danger, 'No ads', 'None on any of the $toolCount tools.'),

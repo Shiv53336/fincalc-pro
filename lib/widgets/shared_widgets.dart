@@ -132,7 +132,10 @@ class _AmountFieldState extends State<AmountField> {
           style: TextStyle(fontSize: 17, fontWeight: FontWeight.w600, color: c.text),
           decoration: InputDecoration(
             label: above ? null : Text(widget.label, maxLines: 3),
-            hintText: widget.hint,
+            // With the name above, a grey example would look like an amount that
+            // was typed. The empty box then shows only the ₹ sign.
+            hintText: above ? null : widget.hint,
+            floatingLabelBehavior: above ? FloatingLabelBehavior.always : null,
             prefixText: '₹ ',
             prefixStyle: TextStyle(fontSize: 17, fontWeight: FontWeight.w600, color: c.text),
             errorText: _problem ?? widget.error,
@@ -482,7 +485,7 @@ class _NumberDialogState extends State<_NumberDialog> {
           controller: _ctrl,
           autofocus: true,
           keyboardType: TextInputType.numberWithOptions(decimal: widget.decimals > 0),
-          inputFormatters: widget.rupees ? [IndianAmountFormatter()] : null,
+          inputFormatters: widget.rupees ? [IndianAmountFormatter(onProblem: (p) => setState(() => _error = p))] : null,
           onSubmitted: (_) => _ok(),
           decoration: InputDecoration(
               prefixText: widget.rupees ? '₹ ' : null,
