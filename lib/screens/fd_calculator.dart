@@ -1,8 +1,13 @@
-import 'dart:math';
 import 'package:flutter/material.dart';
-import '../constants/colors.dart';
+import '../engine/finance.dart';
 import '../utils/formatters.dart';
+import '../widgets/calc_page.dart';
 import '../widgets/shared_widgets.dart';
+
+/// Shown wherever bank interest is worked out.
+const String depositTaxNote =
+    'Interest is taxed every year at your slab rate, and this doesn’t take that tax off. '
+    'A bank takes some of it first (TDS) once its interest to you passes ₹50,000 a year, or ₹1,00,000 if you are 60 or over (section 393).';
 
 class FdCalculatorScreen extends StatefulWidget {
   const FdCalculatorScreen({Key? key}) : super(key: key);
@@ -11,34 +16,60 @@ class FdCalculatorScreen extends StatefulWidget {
 }
 
 class _FdCalculatorScreenState extends State<FdCalculatorScreen> {
-  double _principal = 500000, _rate = 7.0, _years = 5;
-  double get _maturity { double r = _rate / 100 / 4; return _principal * pow(1 + r, (_years * 4).round()); }
-  double get _interest => _maturity - _principal;
+  double _amount = 500000, _rate = 7;
+  int _months = 60;
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      appBar: AppBar(title: const Text('FD Calculator')),
-      body: SingleChildScrollView(padding: const EdgeInsets.all(16), child: Column(children: [
-        ResultCard(children: [
-          Text('Maturity Amount', style: TextStyle(color: Colors.white.withOpacity(0.6), fontSize: 13)),
-          Text(formatRupee(_maturity), style: const TextStyle(color: Colors.white, fontSize: 30, fontWeight: FontWeight.w800)),
-          const SizedBox(height: 8),
-          Text('Interest Earned: ${formatRupee(_interest)}', style: const TextStyle(color: Color(0xFF48BB78), fontSize: 14, fontWeight: FontWeight.w600)),
-          const SizedBox(height: 12),
-          Row(mainAxisAlignment: MainAxisAlignment.spaceAround, children: [
-            MiniStat('Invested', formatRupee(_principal), Colors.white.withOpacity(0.8)),
-            MiniStat('Interest', formatRupee(_interest), const Color(0xFF48BB78)),
-          ]),
-        ]),
-        const SizedBox(height: 20),
-        SliderCard(label: 'Deposit Amount', value: _principal, displayValue: formatRupee(_principal),
-            min: 10000, max: 10000000, color: AppColors.accent, onChanged: (v) => setState(() => _principal = (v / 1000).round() * 1000)),
-        SliderCard(label: 'Interest Rate (p.a.)', value: _rate, displayValue: '${_rate.toStringAsFixed(1)}%',
-            min: 4, max: 15, color: AppColors.warning, onChanged: (v) => setState(() => _rate = (v * 10).round() / 10)),
-        SliderCard(label: 'Period', value: _years, displayValue: '${_years.round()} years',
-            min: 1, max: 10, color: AppColors.success, onChanged: (v) => setState(() => _years = v.roundToDouble())),
-      ])),
+    final double value = Finance.fixedDeposit(_amount, _rate, _months);
+
+    return CalcPage(
+      title: 'FD Calculator',
+      results: () => {
+        'Deposit': formatRupee(_amount),
+        'Interest rate': formatPercent(_rate),
+        'Period': formatMonths(_months),
+        'Interest earned': formatRupee(value - _amount),
+        'Maturity amount': formatRupee(value),
+      },
+      children: [
+        ResultCard(
+          title: 'Maturity amount',
+          value: formatRupee(value),
+          barFirst: _amount,
+          barSecond: value - _amount,
+          stats: [
+            Stat('Deposited', formatRupee(_amount)),
+            Stat('Interest earned', formatRupee(value - _amount), Tone.good),
+          ],
+        ),
+        SliderCard(
+            label: 'Deposit amount',
+            value: _amount,
+            min: 10000,
+            max: 10000000,
+            step: 1000,
+            typedMin: 1,
+            typedMax: 10000000000,
+            onChanged: (v) => setState(() => _amount = v)),
+        SliderCard(
+            label: 'Interest rate (a year)',
+            kind: SliderKind.percent,
+            value: _rate,
+            min: 2,
+            max: 15,
+            step: 0.05,
+            typedMin: 0,
+            typedMax: 20,
+            onChanged: (v) => setState(() => _rate = v)),
+        PeriodCard(
+            label: 'Time period',
+            months: _months,
+            maxMonths: 240,
+            helper: 'Tap the period to type months, such as 1 year 6 months.',
+            onChanged: (v) => setState(() => _months = v)),
+        const InfoNote('Interest is added every three months, as most banks do. $depositTaxNote'),
+      ],
     );
   }
 }

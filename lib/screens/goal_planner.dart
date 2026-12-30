@@ -1,12 +1,32 @@
-import 'dart:math';
 import 'package:flutter/material.dart';
-import 'package:shared_preferences/shared_preferences.dart';
 import '../constants/colors.dart';
-import '../utils/formatters.dart';
-import '../widgets/shared_widgets.dart';
-import '../widgets/premium_gate.dart';
+import '../engine/finance.dart';
+import '../services/analytics_service.dart';
+import '../services/goal_storage.dart';
+import '../services/messenger.dart';
 import '../services/premium_manager.dart';
-import '../widgets/banner_ad_widget.dart';
+import '../utils/formatters.dart';
+import '../widgets/calc_page.dart';
+import '../widgets/premium_gate.dart';
+import '../widgets/premium_nudge_sheet.dart';
+import '../widgets/shared_widgets.dart';
+
+class _GoalType {
+  final String name;
+  final IconData icon;
+  final double cost;
+  const _GoalType(this.name, this.icon, this.cost);
+}
+
+const _types = [
+  _GoalType('House', Icons.home_rounded, 5000000),
+  _GoalType('Car', Icons.directions_car_rounded, 1500000),
+  _GoalType('Child’s education', Icons.school_rounded, 3000000),
+  _GoalType('Retirement', Icons.beach_access_rounded, 30000000),
+  _GoalType('Wedding', Icons.celebration_rounded, 2000000),
+  _GoalType('Emergency fund', Icons.shield_rounded, 600000),
+  _GoalType('Something else', Icons.star_rounded, 1000000),
+];
 
 class GoalPlannerScreen extends StatefulWidget {
   const GoalPlannerScreen({Key? key}) : super(key: key);
@@ -16,392 +36,217 @@ class GoalPlannerScreen extends StatefulWidget {
 }
 
 class _GoalPlannerScreenState extends State<GoalPlannerScreen> {
-  // Goal type
-  final List<Map<String, dynamic>> _goalTypes = [
-    {'label': 'House', 'icon': '🏠', 'default': 10000000},
-    {'label': 'Car', 'icon': '🚗', 'default': 1500000},
-    {'label': 'Child Education', 'icon': '🎓', 'default': 3000000},
-    {'label': 'Retirement', 'icon': '🏖', 'default': 30000000},
-    {'label': 'Wedding', 'icon': '💒', 'default': 2000000},
-    {'label': 'Emergency Fund', 'icon': '🛡', 'default': 600000},
-    {'label': 'Custom', 'icon': '⭐', 'default': 1000000},
-  ];
-
-  int _selectedGoalType = 0;
-  double _targetAmount = 5000000;
-  double _timeHorizon = 10;
-  double _returnRate = 12;
-  double _inflationRate = 6;
-
-  int _savedGoalCount = 0;
+  int _type = 0;
+  double _cost = _types[0].cost, _years = 10, _rate = 12, _inflation = 6;
+  List<SavedGoal> _saved = [];
 
   @override
   void initState() {
     super.initState();
-    _loadGoalCount();
+    _load();
   }
 
-  Future<void> _loadGoalCount() async {
-    final prefs = await SharedPreferences.getInstance();
+  Future<void> _load() async {
+    final all = await GoalStorage.loadAll();
+    if (mounted) setState(() => _saved = all);
+  }
+
+  Future<void> _save() async {
+    if (!GoalStorage.canSave(_saved.length)) {
+      return PremiumNudgeSheet.show(context,
+          headline: 'Your free goal is saved already',
+          body: 'Premium keeps as many goals as you like. Or delete the saved one to make room.');
+    }
+    final ok = await GoalStorage.save(SavedGoal(
+      id: DateTime.now().microsecondsSinceEpoch.toString(),
+      type: _types[_type].name,
+      cost: _cost,
+      years: _years.round(),
+      rate: _rate,
+      inflation: _inflation,
+    ));
+    await AnalyticsService.logGoalSaved(_types[_type].name);
+    await _load();
+    showMessage(ok ? 'Goal saved. It’s in the list below.' : 'Couldn’t save this goal. Please try again.');
+  }
+
+  void _show(SavedGoal g) {
+    final int i = _types.indexWhere((t) => t.name == g.type);
     setState(() {
-      _savedGoalCount = prefs.getInt('goal_count') ?? 0;
+      _type = i < 0 ? _types.length - 1 : i;
+      _cost = g.cost;
+      _years = g.years.toDouble();
+      _rate = g.rate;
+      _inflation = g.inflation;
     });
+    showMessage('Showing your ${g.type.toLowerCase()} goal.');
   }
 
-  Future<void> _saveGoal() async {
-    if (!PremiumManager.isPremium && _savedGoalCount >= 1) {
-      _showPremiumPrompt();
-      return;
-    }
-    final prefs = await SharedPreferences.getInstance();
-    final count = (_savedGoalCount) + 1;
-    await prefs.setInt('goal_count', count);
-    setState(() => _savedGoalCount = count);
-    if (!mounted) return;
-    ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(content: Text('Goal saved!'), backgroundColor: AppColors.success),
-    );
-  }
-
-  void _showPremiumPrompt() {
-    showDialog(
-      context: context,
-      builder: (_) => AlertDialog(
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
-        title: const Text('Upgrade to Premium', style: TextStyle(fontWeight: FontWeight.w700)),
-        content: const Text('Free users can create 1 goal. Upgrade to Premium for unlimited goals with detailed projections and milestone tracker.'),
-        actions: [
-          TextButton(onPressed: () => Navigator.pop(context), child: const Text('Later')),
-          ElevatedButton(
-            onPressed: () => Navigator.pop(context),
-            style: ElevatedButton.styleFrom(backgroundColor: AppColors.gold),
-            child: const Text('Unlock Rs.99'),
-          ),
-        ],
-      ),
-    );
-  }
-
-  _GoalResult _calculate() {
-    final double r = _returnRate / 100;
-    final double inf = _inflationRate / 100;
-    final int years = _timeHorizon.toInt();
-
-    // Inflation-adjusted target
-    final double inflatedTarget = _targetAmount * pow(1 + inf, years);
-
-    // Monthly SIP needed (FV formula reversed)
-    final double rm = _returnRate / 100 / 12;
-    final int months = years * 12;
-    final double sip = rm == 0
-        ? inflatedTarget / months
-        : inflatedTarget * rm / (pow(1 + rm, months) - 1);
-
-    // Lump sum needed today
-    final double lumpSum = _targetAmount / pow(1 + r, years);
-
-    // Year-wise projection using correct monthly SIP compounding
-    final List<_YearRow> projection = [];
-    for (int y = 1; y <= years; y++) {
-      final int m = y * 12;
-      final double corpus = rm == 0
-          ? sip * m
-          : sip * (pow(1 + rm, m) - 1) / rm * (1 + rm);
-      projection.add(_YearRow(y, sip * m, corpus));
-    }
-
-    return _GoalResult(
-      inflatedTarget: inflatedTarget,
-      monthlySip: sip,
-      lumpSumToday: lumpSum,
-      projection: projection,
-    );
+  Future<void> _delete(SavedGoal g) async {
+    await GoalStorage.delete(g.id);
+    await _load();
+    showMessage('Goal deleted.');
   }
 
   @override
   Widget build(BuildContext context) {
-    final result = _calculate();
-    final goalType = _goalTypes[_selectedGoalType];
+    final c = context.colors;
+    final int years = _years.round();
+    final plan = GoalPlan.of(cost: _cost, years: years, rate: _rate, inflation: _inflation);
 
-    return Scaffold(
-      appBar: AppBar(title: const Text('Goal-Based Planner')),
-      body: SingleChildScrollView(
-        padding: const EdgeInsets.all(16),
-        child: Column(children: [
-          // Goal type selector
-          _GoalTypeSelector(
-            goalTypes: _goalTypes,
-            selected: _selectedGoalType,
-            onSelect: (i) => setState(() {
-              _selectedGoalType = i;
-              _targetAmount = (_goalTypes[i]['default'] as int).toDouble();
-            }),
-          ),
-          const SizedBox(height: 16),
-
-          // Result card
-          _GoalResultCard(result: result, goalType: goalType),
-          const SizedBox(height: 16),
-
-          // Inputs
-          SliderCard(
-            label: 'Target Amount (Today\'s Value)',
-            value: _targetAmount,
+    return CalcPage(
+      title: 'Goal Planner',
+      children: [
+        _TypePicker(
+            selected: _type,
+            onChanged: (i) => setState(() {
+                  _type = i;
+                  _cost = _types[i].cost;
+                })),
+        ResultCard(
+          title: 'Monthly SIP for this goal',
+          value: formatRupee(plan.monthly),
+          note: '${_types[_type].name}, in ${formatYears(years)}',
+          stats: [
+            Stat('It will cost', formatRupee(plan.target), Tone.warn),
+            Stat('Or invest once today', formatRupee(plan.once)),
+          ],
+        ),
+        SliderCard(
+            label: 'What it costs today',
+            value: _cost,
             min: 100000,
             max: 50000000,
-            divisions: 499,
-            format: formatRupee,
-            color: AppColors.accent,
-            onChanged: (v) => setState(() => _targetAmount = (v / 100000).round() * 100000.0),
-          ),
-          const SizedBox(height: 12),
-          SliderCard(
-            label: 'Time Horizon',
-            value: _timeHorizon,
+            step: 10000,
+            typedMin: 1,
+            typedMax: 10000000000,
+            onChanged: (v) => setState(() => _cost = v)),
+        SliderCard(
+            label: 'Time period',
+            kind: SliderKind.years,
+            value: _years,
             min: 1,
             max: 40,
-            divisions: 39,
-            format: (v) => '${v.toInt()} yrs',
-            color: AppColors.warning,
-            onChanged: (v) => setState(() => _timeHorizon = v),
-          ),
-          const SizedBox(height: 12),
-          SliderCard(
-            label: 'Expected Return Rate',
-            value: _returnRate,
+            onChanged: (v) => setState(() => _years = v)),
+        SliderCard(
+            label: 'Expected return (a year)',
+            kind: SliderKind.percent,
+            value: _rate,
             min: 4,
             max: 20,
-            divisions: 160,
-            format: (v) => '${v.toStringAsFixed(1)}%',
-            color: AppColors.success,
-            onChanged: (v) => setState(() => _returnRate = v),
-          ),
-          const SizedBox(height: 12),
-          SliderCard(
-            label: 'Inflation Rate',
-            value: _inflationRate,
+            step: 0.1,
+            typedMin: 0,
+            typedMax: 50,
+            onChanged: (v) => setState(() => _rate = v)),
+        SliderCard(
+            label: 'Inflation (a year)',
+            kind: SliderKind.percent,
+            value: _inflation,
             min: 2,
             max: 12,
-            divisions: 100,
-            format: (v) => '${v.toStringAsFixed(1)}%',
-            color: AppColors.danger,
-            onChanged: (v) => setState(() => _inflationRate = v),
-          ),
-          const SizedBox(height: 16),
-
-          // Save goal button
-          if (!PremiumManager.isPremium && _savedGoalCount >= 1)
-            _PremiumBanner(onTap: _showPremiumPrompt)
-          else
-            SizedBox(
-              width: double.infinity,
-              child: ElevatedButton.icon(
-                onPressed: _saveGoal,
-                icon: const Icon(Icons.bookmark_add_rounded),
-                label: const Text('Save This Goal'),
-              ),
-            ),
-          const SizedBox(height: 16),
-
-          // Year-wise projection — premium gated
-          PremiumGate(
-            featureName: 'Detailed Goal Projection',
-            child: _ProjectionTable(result: result),
-          ),
-          const BannerAdWidget(),
-          const SizedBox(height: 24),
-        ]),
-      ),
-    );
-  }
-}
-
-// ─── Goal Type Selector ───────────────────────
-class _GoalTypeSelector extends StatelessWidget {
-  final List<Map<String, dynamic>> goalTypes;
-  final int selected;
-  final ValueChanged<int> onSelect;
-  const _GoalTypeSelector({required this.goalTypes, required this.selected, required this.onSelect});
-
-  @override
-  Widget build(BuildContext context) {
-    return SizedBox(
-      height: 80,
-      child: ListView.separated(
-        scrollDirection: Axis.horizontal,
-        itemCount: goalTypes.length,
-        separatorBuilder: (_, __) => const SizedBox(width: 8),
-        itemBuilder: (_, i) {
-          final g = goalTypes[i];
-          final active = selected == i;
-          return GestureDetector(
-            onTap: () => onSelect(i),
-            child: AnimatedContainer(
-              duration: const Duration(milliseconds: 180),
-              width: 80,
-              decoration: BoxDecoration(
-                color: active ? AppColors.accent : Colors.white,
-                borderRadius: BorderRadius.circular(14),
-                border: Border.all(color: active ? AppColors.accent : AppColors.borderLight),
-                boxShadow: active ? [BoxShadow(color: AppColors.accent.withOpacity(0.25), blurRadius: 8, offset: const Offset(0, 3))] : [],
-              ),
-              child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
-                Text(g['icon'] as String, style: const TextStyle(fontSize: 24)),
-                const SizedBox(height: 4),
-                Text(g['label'] as String, style: TextStyle(fontSize: 10, fontWeight: FontWeight.w600, color: active ? Colors.white : AppColors.text), textAlign: TextAlign.center),
-              ]),
-            ),
-          );
-        },
-      ),
-    );
-  }
-}
-
-// ─── Result Card ─────────────────────────────
-class _GoalResultCard extends StatelessWidget {
-  final _GoalResult result;
-  final Map<String, dynamic> goalType;
-  const _GoalResultCard({required this.result, required this.goalType});
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      width: double.infinity,
-      padding: const EdgeInsets.all(20),
-      decoration: BoxDecoration(
-        gradient: const LinearGradient(
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-          colors: [AppColors.primary, AppColors.primaryLight],
-        ),
-        borderRadius: BorderRadius.circular(20),
-      ),
-      child: Column(children: [
-        Text('${goalType['icon']} ${goalType['label']} Goal', style: const TextStyle(color: Colors.white70, fontSize: 13)),
-        const SizedBox(height: 4),
-        const Text('Required Monthly SIP', style: TextStyle(color: Colors.white60, fontSize: 12)),
-        Text(
-          formatRupee(result.monthlySip),
-          style: const TextStyle(color: Colors.white, fontSize: 32, fontWeight: FontWeight.w800),
-        ),
-        const SizedBox(height: 12),
-        Row(children: [
-          Expanded(child: _Pill('Inflation-Adjusted Target', formatRupee(result.inflatedTarget), AppColors.warning.withOpacity(0.3))),
-          const SizedBox(width: 8),
-          Expanded(child: _Pill('Lump Sum Today', formatRupee(result.lumpSumToday), Colors.white.withOpacity(0.15))),
-        ]),
-      ]),
-    );
-  }
-}
-
-class _Pill extends StatelessWidget {
-  final String label;
-  final String value;
-  final Color bg;
-  const _Pill(this.label, this.value, this.bg);
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 12),
-      decoration: BoxDecoration(color: bg, borderRadius: BorderRadius.circular(12)),
-      child: Column(children: [
-        Text(label, style: const TextStyle(color: Colors.white70, fontSize: 10), textAlign: TextAlign.center),
-        const SizedBox(height: 3),
-        Text(value, style: const TextStyle(color: Colors.white, fontSize: 12, fontWeight: FontWeight.w700)),
-      ]),
-    );
-  }
-}
-
-// ─── Premium Banner ───────────────────────────
-class _PremiumBanner extends StatelessWidget {
-  final VoidCallback onTap;
-  const _PremiumBanner({required this.onTap});
-
-  @override
-  Widget build(BuildContext context) {
-    return GestureDetector(
-      onTap: onTap,
-      child: Container(
-        width: double.infinity,
-        padding: const EdgeInsets.all(16),
-        decoration: BoxDecoration(
-          gradient: const LinearGradient(colors: [AppColors.gold, Color(0xFFED8936)]),
-          borderRadius: BorderRadius.circular(14),
-        ),
-        child: const Row(children: [
-          Text('✨', style: TextStyle(fontSize: 20)),
-          SizedBox(width: 12),
-          Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Text('Upgrade for Unlimited Goals', style: TextStyle(color: Colors.white, fontSize: 14, fontWeight: FontWeight.w700)),
-            Text('Track all your financial goals in one place', style: TextStyle(color: Colors.white70, fontSize: 12)),
-          ])),
-          Icon(Icons.chevron_right_rounded, color: Colors.white),
-        ]),
-      ),
-    );
-  }
-}
-
-// ─── Projection Table (Premium) ──────────────
-class _ProjectionTable extends StatelessWidget {
-  final _GoalResult result;
-  const _ProjectionTable({required this.result});
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: AppColors.borderLight),
-      ),
-      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        const Text('Year-wise Growth Projection', style: TextStyle(fontSize: 14, fontWeight: FontWeight.w700, color: AppColors.text)),
-        const SizedBox(height: 12),
-        Container(
-          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-          decoration: BoxDecoration(color: AppColors.primary, borderRadius: BorderRadius.circular(8)),
-          child: const Row(children: [
-            Expanded(flex: 1, child: Text('Year', style: TextStyle(color: Colors.white, fontSize: 11, fontWeight: FontWeight.w600))),
-            Expanded(flex: 2, child: Text('Invested', style: TextStyle(color: Colors.white, fontSize: 11, fontWeight: FontWeight.w600), textAlign: TextAlign.right)),
-            Expanded(flex: 2, child: Text('Corpus', style: TextStyle(color: Colors.white, fontSize: 11, fontWeight: FontWeight.w600), textAlign: TextAlign.right)),
+            step: 0.1,
+            typedMin: 0,
+            typedMax: 50,
+            onChanged: (v) => setState(() => _inflation = v)),
+        ValueListenableBuilder(
+          valueListenable: PremiumManager.notifier,
+          builder: (context, premium, _) => Column(crossAxisAlignment: CrossAxisAlignment.stretch, spacing: 6, children: [
+            ElevatedButton.icon(
+                onPressed: _save, icon: const Icon(Icons.bookmark_add_rounded), label: const Text('Save this goal')),
+            if (!premium)
+              Text(
+                  _saved.isEmpty ? 'Free: 1 saved goal.' : 'Your free goal is saved. Premium keeps as many as you like.',
+                  textAlign: TextAlign.center,
+                  style: TextStyle(fontSize: 12, color: c.textLight)),
           ]),
         ),
-        ...result.projection.asMap().entries.map((e) {
-          final row = e.value;
-          final even = e.key % 2 == 0;
-          return Container(
-            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
-            color: even ? AppColors.bg : Colors.white,
-            child: Row(children: [
-              Expanded(flex: 1, child: Text('${row.year}', style: const TextStyle(fontSize: 12, color: AppColors.textMed))),
-              Expanded(flex: 2, child: Text(formatShortIndian(row.invested), style: const TextStyle(fontSize: 12, color: AppColors.text), textAlign: TextAlign.right)),
-              Expanded(flex: 2, child: Text(formatShortIndian(row.corpus), style: const TextStyle(fontSize: 12, color: AppColors.success, fontWeight: FontWeight.w600), textAlign: TextAlign.right)),
+        if (_saved.isNotEmpty)
+          AppCard(
+            padding: const EdgeInsets.fromLTRB(0, 14, 0, 4),
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              const Padding(padding: EdgeInsets.symmetric(horizontal: 16), child: CardTitle('Your goals')),
+              for (final g in _saved) _GoalRow(g, onTap: () => _show(g), onDelete: () => _delete(g)),
             ]),
-          );
-        }),
-      ]),
+          ),
+        PremiumGate(
+          featureName: 'Yearly table for this goal',
+          description: 'What you will have paid in, and what it will be worth, at the end of every year.',
+          child: TableCard(title: 'Year by year', columns: const ['Year', 'Paid in', 'Worth'], rows: [
+            for (int y = 1; y <= years; y++)
+              TableRowData(
+                  ['$y', formatRupee(plan.monthly * y * 12), formatRupee(Finance.sip(plan.monthly, _rate, y * 12))]),
+          ]),
+        ),
+        const InfoNote('Money goes in at the start of each month. An estimate: market returns are not fixed, and tax on the profit is not taken off.'),
+      ],
     );
   }
 }
 
-// ─── Data models ──────────────────────────────
-class _GoalResult {
-  final double inflatedTarget;
-  final double monthlySip;
-  final double lumpSumToday;
-  final List<_YearRow> projection;
-  _GoalResult({required this.inflatedTarget, required this.monthlySip, required this.lumpSumToday, required this.projection});
+class _GoalRow extends StatelessWidget {
+  final SavedGoal goal;
+  final VoidCallback onTap, onDelete;
+  const _GoalRow(this.goal, {required this.onTap, required this.onDelete});
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    final plan = GoalPlan.of(cost: goal.cost, years: goal.years, rate: goal.rate, inflation: goal.inflation);
+    return Material(
+      type: MaterialType.transparency,
+      child: ListTile(
+        contentPadding: const EdgeInsets.only(left: 16, right: 4),
+        onTap: onTap,
+        title: Text('${goal.type}, ${formatRupee(goal.cost)}',
+            style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600, color: c.text)),
+        subtitle: Text('In ${formatYears(goal.years)}: ${formatRupee(plan.monthly)} a month',
+            style: TextStyle(fontSize: 13, color: c.textLight)),
+        trailing: IconButton(
+            onPressed: onDelete, icon: const Icon(Icons.delete_outline_rounded), tooltip: 'Delete this goal'),
+      ),
+    );
+  }
 }
 
-class _YearRow {
-  final int year;
-  final double invested;
-  final double corpus;
-  _YearRow(this.year, this.invested, this.corpus);
+class _TypePicker extends StatelessWidget {
+  final int selected;
+  final ValueChanged<int> onChanged;
+  const _TypePicker({required this.selected, required this.onChanged});
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    return Wrap(spacing: 8, runSpacing: 8, children: [
+      for (int i = 0; i < _types.length; i++)
+        Semantics(
+          button: true,
+          selected: i == selected,
+          inMutuallyExclusiveGroup: true,
+          child: Material(
+            color: i == selected ? AppPalette.button : c.card,
+            shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(12),
+                side: BorderSide(color: i == selected ? AppPalette.button : c.border)),
+            child: InkWell(
+              borderRadius: BorderRadius.circular(12),
+              onTap: () => onChanged(i),
+              child: Container(
+                constraints: const BoxConstraints(minHeight: 48),
+                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                child: Row(mainAxisSize: MainAxisSize.min, children: [
+                  Icon(_types[i].icon, size: 20, color: i == selected ? AppPalette.onButton : c.accent),
+                  const SizedBox(width: 8),
+                  Flexible(
+                      child: Text(_types[i].name,
+                          style: TextStyle(
+                              fontSize: 13,
+                              fontWeight: FontWeight.w600,
+                              color: i == selected ? AppPalette.onButton : c.text))),
+                ]),
+              ),
+            ),
+          ),
+        ),
+    ]);
+  }
 }
