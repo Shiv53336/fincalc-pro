@@ -1,6 +1,7 @@
 import 'dart:convert';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'premium_manager.dart';
+import 'saved_list.dart';
 
 class ScenarioData {
   final String id;
@@ -40,15 +41,7 @@ class ScenarioStorage {
 
   static Future<List<ScenarioData>> loadAll() async {
     final prefs = await SharedPreferences.getInstance();
-    final raw = prefs.getString(_key);
-    if (raw == null) return [];
-    try {
-      final List<dynamic> list = jsonDecode(raw) as List;
-      return list.map((e) => ScenarioData.fromJson(e as Map<String, dynamic>)).toList()
-        ..sort((a, b) => b.savedAt.compareTo(a.savedAt));
-    } catch (_) {
-      return [];
-    }
+    return readSaved(prefs.getString(_key), ScenarioData.fromJson)..sort((a, b) => b.savedAt.compareTo(a.savedAt));
   }
 
   /// Returns true if saved successfully, false if limit reached.

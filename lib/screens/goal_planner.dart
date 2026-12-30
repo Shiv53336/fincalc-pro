@@ -7,6 +7,7 @@ import '../services/messenger.dart';
 import '../services/premium_manager.dart';
 import '../utils/formatters.dart';
 import '../widgets/calc_page.dart';
+import '../utils/once.dart';
 import '../widgets/premium_gate.dart';
 import '../widgets/premium_nudge_sheet.dart';
 import '../widgets/shared_widgets.dart';
@@ -51,7 +52,16 @@ class _GoalPlannerScreenState extends State<GoalPlannerScreen> {
     if (mounted) setState(() => _saved = all);
   }
 
-  Future<void> _save() async {
+  Future<void> _save() => once('save goal', _saveGoal);
+
+  Future<void> _saveGoal() async {
+    final String type = _types[_type].name;
+    // A second tap, or the same figures again, would only make a copy.
+    if ((await GoalStorage.loadAll()).any((g) =>
+        g.type == type && g.cost == _cost && g.years == _years.round() && g.rate == _rate && g.inflation == _inflation)) {
+      return showMessage('This goal is saved already. It’s in the list below.');
+    }
+    if (!mounted) return;
     if (!GoalStorage.canSave(_saved.length)) {
       return PremiumNudgeSheet.show(context,
           headline: 'Your free goal is saved already',
@@ -59,13 +69,13 @@ class _GoalPlannerScreenState extends State<GoalPlannerScreen> {
     }
     final ok = await GoalStorage.save(SavedGoal(
       id: DateTime.now().microsecondsSinceEpoch.toString(),
-      type: _types[_type].name,
+      type: type,
       cost: _cost,
       years: _years.round(),
       rate: _rate,
       inflation: _inflation,
     ));
-    await AnalyticsService.logGoalSaved(_types[_type].name);
+    await AnalyticsService.logGoalSaved(type);
     await _load();
     showMessage(ok ? 'Goal saved. It’s in the list below.' : 'Couldn’t save this goal. Please try again.');
   }

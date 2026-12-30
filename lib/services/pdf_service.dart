@@ -5,6 +5,7 @@ import 'package:flutter/services.dart' show rootBundle;
 import 'package:path_provider/path_provider.dart';
 import 'package:pdf/pdf.dart';
 import 'package:pdf/widgets.dart' as pw;
+import '../utils/once.dart';
 import '../constants/app_info.dart';
 import '../widgets/premium_nudge_sheet.dart';
 import 'analytics_service.dart';
@@ -164,7 +165,10 @@ class PdfService {
 
   /// Makes the PDF and opens the share menu. Free use stops at three a month,
   /// and one counts only after it was really shared.
-  static Future<void> share(BuildContext context, {required String name, required Future<pw.Document> Function() make}) async {
+  static Future<void> share(BuildContext context, {required String name, required Future<pw.Document> Function() make}) =>
+      once('share', () => _share(context, name, make));
+
+  static Future<void> _share(BuildContext context, String name, Future<pw.Document> Function() make) async {
     final bool premium = PremiumManager.isPremium;
     if (!premium && await NudgeService.getPdfCountThisMonth() >= NudgeService.freePdfLimit) {
       if (!context.mounted) return;

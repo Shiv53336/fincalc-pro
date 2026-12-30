@@ -1,6 +1,7 @@
 import 'dart:convert';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'premium_manager.dart';
+import 'saved_list.dart';
 
 class SavedGoal {
   final String id, type;
@@ -34,15 +35,8 @@ class GoalStorage {
   static const _key = 'saved_goals';
   static const int freeLimit = 1;
 
-  static Future<List<SavedGoal>> loadAll() async {
-    final raw = (await SharedPreferences.getInstance()).getString(_key);
-    if (raw == null) return [];
-    try {
-      return [for (final e in jsonDecode(raw) as List) SavedGoal.fromJson(e as Map<String, dynamic>)];
-    } catch (_) {
-      return [];
-    }
-  }
+  static Future<List<SavedGoal>> loadAll() async =>
+      readSaved((await SharedPreferences.getInstance()).getString(_key), SavedGoal.fromJson);
 
   static Future<void> _write(List<SavedGoal> goals) async =>
       (await SharedPreferences.getInstance()).setString(_key, jsonEncode([for (final g in goals) g.toJson()]));

@@ -8,9 +8,11 @@ import 'package:fincalc_pro/services/purchase_service.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:in_app_purchase_android/billing_client_wrappers.dart';
 import 'package:in_app_purchase_platform_interface/in_app_purchase_platform_interface.dart';
 import 'package:share_plus/share_plus.dart';
 import 'support.dart';
+import 'play.dart';
 
 void main() {
   group('Buying Premium', () {
@@ -54,6 +56,69 @@ void main() {
         expect(find.text(words), findsOneWidget);
         expect(PremiumManager.isPremium, isFalse);
       }
+    });
+
+    // Google's own package in place of the stand-in above, with only the phone's
+    // Google Play service replaced, so that every event has its real shape.
+    testWidgets('Google’s package: every end of a payment is named', (t) async {
+      for (final (BillingResponse r, List<PurchaseWrapper> owned, String words, bool premium) in [
+        (BillingResponse.userCanceled, [], PurchaseService.cancelled, false),
+        (BillingResponse.error, [], PurchaseService.failed, false),
+        (BillingResponse.networkError, [], PurchaseService.failed, false),
+        (BillingResponse.itemAlreadyOwned, [bought()], PurchaseService.restored, true),
+        (BillingResponse.itemAlreadyOwned, [bought(waiting: true)], PurchaseService.waiting, false),
+      ]) {
+        final play = await openPlay(t);
+        await tapText(t, 'Buy Premium for ₹149.00');
+        expect(play.launches, 1);
+        play.owned = owned;
+        play.answer(r);
+        await t.pumpAndSettle();
+        expect(find.text(words), findsOneWidget, reason: '$r');
+        expect(PremiumManager.isPremium, premium);
+        await t.pump(const Duration(seconds: 20));
+      }
+      final play = await openPlay(t);
+      await tapText(t, 'Buy Premium for ₹149.00');
+      play.answer(BillingResponse.ok, [bought()]);
+      await t.pumpAndSettle();
+      expect(find.text(PurchaseService.thanks), findsOneWidget);
+      expect(play.acknowledged, 1);
+    });
+
+    testWidgets('Google’s package: buying again gives back what is owned', (t) async {
+      final play = await openPlay(t);
+      play
+        ..launch = BillingResponse.itemAlreadyOwned
+        ..owned = [bought()];
+      await tapText(t, 'Buy Premium for ₹149.00');
+      expect(find.text(PurchaseService.restored), findsOneWidget);
+      expect(PremiumManager.isPremium, isTrue);
+    });
+
+    testWidgets('Google’s package: Buy and Restore work once Google Play is back', (t) async {
+      final play = await openPlay(t, up: false);
+      await tapText(t, 'Buy Premium for ₹99');
+      expect(find.text(PurchaseService.unreachable), findsOneWidget);
+      play.up = true;
+      await tapText(t, 'Buy Premium for ₹99');
+      expect(play.launches, 1);
+      final later = await openPlay(t, up: false);
+      later
+        ..up = true
+        ..owned = [bought()];
+      await tapText(t, 'Restore an earlier purchase');
+      expect(find.text(PurchaseService.restored), findsOneWidget);
+    });
+
+    testWidgets('Restore during the check at the start gives that answer', (t) async {
+      await setUpPhone(t, height: 2000);
+      await t.pumpWidget(frame(const PremiumScreen()));
+      store.owned = true;
+      await Future.wait([PurchaseService().sync(), PurchaseService().restorePurchases()]);
+      await t.pumpAndSettle();
+      expect(find.text(PurchaseService.restored), findsOneWidget);
+      expect(PremiumManager.isPremium, isTrue);
     });
 
     testWidgets('asks Google Play again each time', (t) async {
@@ -141,6 +206,22 @@ void main() {
       }
     });
 
+    testWidgets('the loan offer doesn’t open over another tab', (t) async {
+      await setUpPhone(t);
+      await openPage(t, 'Home');
+      await tapText(t, 'Loans');
+      await typeValue(t, 'Loan amount', '3000000');
+      await tapText(t, 'Tax', last: true);
+      await t.pump(const Duration(seconds: 10));
+      await t.pumpAndSettle();
+      expect(find.byType(BottomSheet), findsNothing);
+      await tapText(t, 'Loans');
+      await typeValue(t, 'Loan amount', '3100000');
+      await t.pump(const Duration(seconds: 7));
+      await t.pumpAndSettle();
+      expect(find.byType(BottomSheet), findsOneWidget);
+    });
+
     testWidgets('nothing is offered on the loan page before the person puts in a loan', (t) async {
       await setUpPhone(t);
       await openPage(t, 'EMI Calculator');
@@ -171,6 +252,25 @@ void main() {
       await t.pump(const Duration(milliseconds: 400));
       await t.pump(const Duration(milliseconds: 400));
     }
+
+    testWidgets('two quick taps share once and count once', (t) async {
+      await setUpPhone(t);
+      await openPage(t, 'SIP Calculator');
+      await t.ensureVisible(find.text('Share PDF'));
+      await t.pumpAndSettle();
+      await t.tap(find.text('Share PDF'));
+      await press(t);
+      expect(share.log, hasLength(1));
+      expect(await NudgeService.getPdfCountThisMonth(), 1);
+    });
+
+    testWidgets('a share menu that can’t open says so', (t) async {
+      await setUpPhone(t, height: 2000);
+      await openPage(t, 'Tax result');
+      share.fails = true;
+      await tapText(t, 'Share');
+      expect(find.textContaining('Couldn’t open the share menu'), findsOneWidget);
+    });
 
     testWidgets('one counts only after it was shared; the fourth is explained every time', (t) async {
       await setUpPhone(t);

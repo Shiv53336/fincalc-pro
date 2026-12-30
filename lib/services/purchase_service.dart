@@ -29,6 +29,11 @@ class PurchaseService {
 
   StreamSubscription<List<PurchaseDetails>>? _subscription;
   Completer<bool>? _ownedAnswer;
+  Future<bool>? _connecting;
+  Future<bool?>? _asking;
+
+  /// Whether the last answer about what is owned held a payment still waiting.
+  bool _paymentWaiting = false;
 
   InAppPurchase get _store => InAppPurchase.instance;
 
@@ -37,15 +42,29 @@ class PurchaseService {
     _subscription?.cancel();
     _subscription = null;
     _ownedAnswer = null;
+    _connecting = null;
+    _asking = null;
+    _paymentWaiting = false;
     busy.value = false;
     price.value = '₹99';
   }
 
   /// Asks Google Play every time, because it may have been updating or signed
   /// out when the app opened.
-  Future<bool> _connect() async {
+  Future<bool> _connect() => _connecting ??= _connectNow().whenComplete(() => _connecting = null);
+
+  Future<bool> _connectNow() async {
     try {
       _subscription ??= _store.purchaseStream.listen(_onPurchases, onError: (_) {});
+      if (await _store.isAvailable().timeout(const Duration(seconds: 10))) return true;
+      if (defaultTargetPlatform != TargetPlatform.android) return false;
+      // Google's package connects once and doesn't try again by itself. This is
+      // its only call that starts a new connection; it sets the ordinary way of
+      // paying, which is what the app uses anyway.
+      await _store
+          .getPlatformAddition<InAppPurchaseAndroidPlatformAddition>()
+          .setBillingChoice(BillingChoiceMode.playBillingOnly)
+          .timeout(const Duration(seconds: 10));
       return await _store.isAvailable().timeout(const Duration(seconds: 10));
     } catch (_) {
       return false;
@@ -82,7 +101,11 @@ class PurchaseService {
   }
 
   /// Whether this account owns Premium. Null when Google Play didn't answer.
-  Future<bool?> _askOwned() async {
+  /// Someone who taps Restore while the app is still asking gets that answer.
+  Future<bool?> _askOwned() => _asking ??= _askOwnedNow().whenComplete(() => _asking = null);
+
+  Future<bool?> _askOwnedNow() async {
+    _paymentWaiting = false;
     final answer = _ownedAnswer = Completer<bool>();
     try {
       await _store.restorePurchases().timeout(const Duration(seconds: 10));
@@ -101,11 +124,22 @@ class PurchaseService {
       final ProductDetails? product = await _connect() ? await _product() : null;
       if (product == null) return showMessage(unreachable);
       final started = await _store.buyNonConsumable(purchaseParam: PurchaseParam(productDetails: product));
-      if (!started) showMessage(unreachable);
+      // Google Play also refuses when this account has Premium already.
+      if (!started) await _giveBack(otherwise: unreachable);
     } catch (_) {
       showMessage(unreachable);
     } finally {
       busy.value = false;
+    }
+  }
+
+  /// Turns Premium on if this account owns it, and says what came of it.
+  Future<void> _giveBack({required String otherwise}) async {
+    if (await _askOwned() ?? false) {
+      await PremiumManager.setPremium(true);
+      showMessage(restored);
+    } else {
+      showMessage(_paymentWaiting ? waiting : otherwise);
     }
   }
 
@@ -120,7 +154,7 @@ class PurchaseService {
         return showMessage('Couldn’t reach Google Play. Please try again.');
       }
       if (owned ?? false) await PremiumManager.setPremium(true);
-      showMessage(owned ?? false ? restored : nothingToRestore);
+      showMessage(owned ?? false ? restored : (_paymentWaiting ? waiting : nothingToRestore));
     } finally {
       busy.value = false;
     }
@@ -136,9 +170,21 @@ class PurchaseService {
 
     final answer = _ownedAnswer;
     if (answer != null && !answer.isCompleted && all.every((p) => p.status == PurchaseStatus.restored)) {
+      _paymentWaiting = mine.any(_isPending);
       answer.complete(mine.any((p) => !_isPending(p)));
       await _finish(mine);
       return;
+    }
+
+    // Google Play names no product when a payment was cancelled or failed.
+    for (final p in all.where((p) => p.productID.isEmpty)) {
+      if (p.status == PurchaseStatus.canceled) showMessage(cancelled);
+      if (p.status != PurchaseStatus.error) continue;
+      if (p.error?.message == BillingResponse.itemAlreadyOwned.toString()) {
+        await _giveBack(otherwise: failed);
+      } else {
+        showMessage(failed);
+      }
     }
 
     for (final purchase in mine) {
