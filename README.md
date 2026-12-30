@@ -1,21 +1,42 @@
 # FinCalc Pro
 
-India's smartest all-in-one financial calculator.
+Tax, loan, savings and salary calculators for India, for FY 2026-27 (1 April 2026 to 31 March 2027).
 
-## Features
-- 13 Financial Calculators (Tax, SIP, EMI, HRA, FD, PPF, NPS, EPF, Gratuity, GST, Salary, Lump Sum)
-- Smart Tax Optimizer with personalized savings recommendations
-- FY 2026-27 tax calculations (New + Old Regime)
-- PDF Export for Tax, SIP, and EMI reports
-- Share via WhatsApp, email, or any app
+- 25 tools, from income tax in both regimes to a loan prepayment table
+- Works offline, and what people type stays on their phone
+- PDF reports for tax, SIP, EMI and prepayment
+- One-time Premium purchase, and ads in the free version
 
-## Setup
+## Run it
+
+Needs Flutter 3.50 or newer.
+
 ```
 flutter pub get
 flutter run
 ```
 
-## Build for Play Store
+Debug builds show Google's test ads. Only a release build uses the real ad number.
+
+## Check it
+
 ```
-flutter build appbundle
+flutter analyze --no-fatal-infos
+flutter test
 ```
+
+The sums are in `lib/engine/` with no screens in them, and `test/` checks them against answers worked out separately. `test/layout_test.dart` opens every page on small and large phones, with large text and in dark mode.
+
+## Build for Google Play
+
+1. Raise the number after the plus in `version:` in `pubspec.yaml`. Google Play refuses a number it has seen before. Change `AppInfo.version` too when the first part changes.
+2. Set `KEYSTORE_PATH`, `KEY_ALIAS`, `KEY_PASSWORD` and `STORE_PASSWORD`.
+3. `flutter build appbundle`
+
+## Each new tax year
+
+- Slabs, rebate, surcharge and limits: `lib/engine/tax_engine.dart` and `lib/engine/tax_input.dart`
+- PF, gratuity, NPS and capital gains: `lib/engine/finance.dart`
+- PPF and Sukanya rates, set every three months: `lib/screens/ppf_calculator.dart` and `ssy_calculator.dart`
+
+The privacy policy is in `lib/screens/privacy_screen.dart` and, word for word, in `privacy_policy.html`.

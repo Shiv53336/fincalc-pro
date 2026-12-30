@@ -4,74 +4,72 @@
 FinCalc Pro - Tax & Finance
 
 ## Short Description (80 chars max)
-Income Tax Calculator FY 2025-26, SIP, EMI, HRA, GST & Smart Tax Optimizer
+Income tax for FY 2026-27, SIP, EMI, HRA, GST, PPF, EPF and more, all offline
 
 ## Full Description
 
-FinCalc Pro — India's smartest all-in-one financial planner. Whether you're filing taxes, comparing home loans, or planning investments — get instant, accurate answers.
+FinCalc Pro works out your income tax, loans, savings and salary, with the rules for FY 2026-27 (1 April 2026 to 31 March 2027).
 
-🧾 INCOME TAX CALCULATOR (FY 2025-26)
-• Updated with latest Budget 2025 tax slabs
-• New vs Old Regime side-by-side comparison
-• Standard deduction, Section 87A rebate, 4% cess — all included
-• Smart Tax Optimizer shows exactly how much you can save
-• Supports 80C, 80D, NPS (80CCD), Home Loan (24b) deductions
-• Export detailed tax comparison as PDF
+🧾 INCOME TAX (FY 2026-27)
+• New and Old Regime side by side, line by line
+• Salary, business income, rent and savings interest
+• Standard deduction, rebate, surcharge and 4% cess
+• Investments, health insurance, NPS, home loan, HRA and more in the Old Regime
+• Higher limits from 60 and from 80
+• Smart Tax Optimiser: see whether tax-saving steps would beat the regime you pay least in today
 
-📊 INVESTMENT CALCULATORS
-• SIP Calculator — Monthly returns with year-wise growth table
-• Lump Sum Calculator — One-time investment projection
-• FD Calculator — Fixed deposit with quarterly compounding
-• PPF Calculator — 15-year Public Provident Fund projection
-• NPS Calculator — Retirement pension planning
+📊 SAVINGS AND INVESTMENTS
+• SIP, lump sum, ELSS and SWP
+• FD and RD, with months as well as years
+• PPF, Sukanya Samriddhi and NPS
+• FD vs SIP, the cost of starting late, and inflation
 
-🏠 LOAN & EMI CALCULATORS
-• EMI Calculator — Home loan, car loan, personal loan
-• Loan type presets with smart defaults
-• Principal vs interest visual breakdown
-• Export EMI amortization schedule as PDF
+🏠 LOANS
+• EMI for home, car and personal loans
+• What paying early saves
+• How much loan you can afford
 
-💼 EMPLOYMENT & SALARY
-• Salary Calculator — CTC to take-home breakdown
-• EPF Calculator — Provident Fund growth
-• Gratuity Calculator — Service benefit estimation
-• HRA Exemption — Metro/non-metro tax benefit
+💼 SALARY
+• CTC to monthly take-home
+• EPF, gratuity and HRA exemption
 
 🧮 BUSINESS
-• GST Calculator — CGST, SGST, IGST breakdown
+• GST with CGST, SGST and IGST, to the paisa
 
-✨ SMART TAX OPTIMIZER
-• Enter salary, get personalized tax-saving recommendations
-• See exactly how much each investment saves in rupees
-• Priority-ranked suggestions with actual savings
+🎯 PLANNING
+• Goal planner, financial health score, and saved calculations side by side
 
-📄 PDF EXPORT
-• Professional tax, SIP, and EMI reports
-• Share via WhatsApp, email, or any app
+📄 PDF REPORTS
+• Tax, SIP and EMI reports that you can share from your phone. 3 a month are free
 
-🎯 WHY FINCALC PRO?
-• 100% accurate FY 2025-26 tax calculations
-• Beautiful, clean interface — no clutter
-• Works completely offline
-• No account or signup needed
-• Indian number formatting (₹12,50,000)
-• 13 calculators in one app
+GOOD TO KNOW
+• 25 tools in one app
+• The calculators work offline, and what you type stays on your phone
+• No account to make
+• Light and dark mode, and amounts the Indian way (₹12,50,000)
+• Free with ads. Premium is one payment: no ads, unlimited PDFs, goals and saved calculations, and the full prepayment table
 
-Download FinCalc Pro — your complete financial toolkit.
+Results are estimates to help you plan. They are not tax or investment advice. FinCalc Pro is not a government app.
 
 ---
 Category: Finance
 Content Rating: Everyone
 Contact: fincalcpro.app@gmail.com
-Privacy Policy: https://[your-username].github.io/fincalc-pro-privacy/
+Privacy Policy: put privacy_policy.html online first, then give its address here and in Play Console
+
+## Sources of the rules (Google Play asks for them)
+Income Tax Department (incometaxindia.gov.in), EPFO (epfindia.gov.in), PFRDA (pfrda.org.in), National Savings Institute (nsiindia.gov.in)
+
+## Data safety answers in Play Console
+They have to match the privacy policy: ads by Google AdMob collect device or other IDs, approximate location and app interactions, for advertising and fraud prevention. What people type is not collected.
 
 ## Keywords
-income tax calculator, tax calculator india, new regime tax, old regime tax, sip calculator, emi calculator, home loan emi, gst calculator, hra calculator, epf calculator, ppf calculator, nps calculator, salary calculator, fd calculator, financial planner india, budget 2025, fy 2025-26
+income tax calculator, tax calculator india, new regime tax, old regime tax, sip calculator, emi calculator, home loan emi, gst calculator, hra calculator, epf calculator, ppf calculator, nps calculator, salary calculator, fd calculator, fy 2026-27, tax year 2026-27
 
 ## Screenshot Captions
-1. "Smart Tax Optimizer — Save up to ₹1.5L on taxes"
-2. "Old vs New Regime — Instant comparison"
-3. "SIP Calculator — Watch your wealth grow"
-4. "EMI Calculator — Home, Car & Personal loans"
-5. "13 Calculators — Everything in one app"
-6. "Export PDF — Professional reports in one tap"
+1. "New or Old Regime: see which costs you less"
+2. "SIP: what a monthly amount can grow to"
+3. "EMI: home, car and personal loans"
+4. "Take-home pay from your CTC"
+5. "25 tools in one app"
+6. "PDF reports you can share"
