@@ -4,6 +4,8 @@ plugins {
     id("dev.flutter.flutter-gradle-plugin")
 }
 
+val keystorePath: String? = System.getenv("KEYSTORE_PATH")?.takeIf { it.isNotBlank() }
+
 android {
     namespace = "com.fincalcpro.app"
     compileSdk = flutter.compileSdkVersion
@@ -29,14 +31,16 @@ android {
         create("release") {
             keyAlias = System.getenv("KEY_ALIAS")
             keyPassword = System.getenv("KEY_PASSWORD")
-            storeFile = System.getenv("KEYSTORE_PATH")?.let { file(it) }
+            storeFile = keystorePath?.let { file(it) }
             storePassword = System.getenv("STORE_PASSWORD")
         }
     }
 
     buildTypes {
         release {
-            signingConfig = signingConfigs.getByName("release")
+            // Without a key of its own it is signed for testing only, which
+            // Google Play doesn't accept.
+            signingConfig = signingConfigs.getByName(if (keystorePath == null) "debug" else "release")
             isMinifyEnabled = true
             isShrinkResources = true
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")

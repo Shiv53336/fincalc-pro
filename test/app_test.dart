@@ -1,4 +1,5 @@
 import 'dart:io';
+import 'package:fincalc_pro/constants/app_info.dart';
 import 'package:fincalc_pro/main.dart';
 import 'package:fincalc_pro/screens/privacy_screen.dart';
 import 'package:fincalc_pro/screens/tools.dart';
@@ -219,7 +220,9 @@ void main() {
         .replaceAll('&amp;', '&')
         .replaceAll(RegExp(r'\s+'), ' ');
     final web = plain(File('privacy_policy.html').readAsStringSync());
-    expect(web, contains(privacyUpdated));
+    final whole = File('privacy_policy.html').readAsStringSync();
+    expect(whole, contains('<title>${AppInfo.name} - Privacy Policy</title>'));
+    expect(web, contains('${AppInfo.name} | Last changed on $privacyUpdated'));
     for (final (title, lines) in privacyPolicy) {
       expect(web, contains(title));
       for (final l in lines) {
@@ -231,6 +234,8 @@ void main() {
   test('the store text is about this app and this year', () {
     final text = File('PLAY_STORE_LISTING.md').readAsStringSync();
     expect(text, contains('FY 2026-27'));
+    expect(text, contains(AppInfo.name));
+    expect(text, contains('Countries: India only'));
     expect(text, contains('$toolCount tools'));
     for (final old in ['2025-26', '100% accurate', 'Rs.', '[your-username]', '13 ']) {
       expect(text, isNot(contains(old)), reason: old);

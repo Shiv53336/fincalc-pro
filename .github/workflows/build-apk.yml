@@ -44,6 +44,7 @@ jobs:
         run: flutter test
 
       - name: Decode and verify keystore
+        id: keys
         env:
           KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
           KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
@@ -56,9 +57,8 @@ jobs:
           [ -z "$STORE_PASSWORD" ]  && missing="$missing STORE_PASSWORD"
           [ -z "$KEY_PASSWORD" ]    && missing="$missing KEY_PASSWORD"
           if [ -n "$missing" ]; then
-            echo "::error::Missing repository secrets:$missing"
-            echo "Add them under Settings -> Secrets and variables -> Actions."
-            exit 1
+            echo "::notice::No signing keys yet (missing:$missing), so this makes only a test app, not one for Google Play. README.md says how to add them."
+            exit 0
           fi
 
           printf '%s' "$KEYSTORE_BASE64" | base64 --decode > android/app/keystore.jks
@@ -78,21 +78,31 @@ jobs:
           fi
 
           echo "Keystore verified; alias '$KEY_ALIAS' found."
+          echo "found=yes" >> "$GITHUB_OUTPUT"
 
       - name: Build APK (debug)
-        run: flutter build apk --debug --verbose
+        run: flutter build apk --debug
 
+      - name: Check that it is made for Android 16
+        run: |
+          tool=$(ls -d "$ANDROID_HOME"/build-tools/*/ | sort -V | tail -1)aapt2
+          "$tool" dump badging build/app/outputs/flutter-apk/app-debug.apk | grep -E "^(package|sdkVersion|minSdkVersion|targetSdkVersion)"
+          "$tool" dump badging build/app/outputs/flutter-apk/app-debug.apk | grep -q "targetSdkVersion:'36'"
+
+      # Without keys this is signed with a throwaway test key, only to see that
+      # the smaller release version builds. It isn't kept.
       - name: Build APK (release)
         env:
-          KEYSTORE_PATH: keystore.jks
+          KEYSTORE_PATH: ${{ steps.keys.outputs.found == 'yes' && 'keystore.jks' || '' }}
           KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
           KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
           STORE_PASSWORD: ${{ secrets.STORE_PASSWORD }}
         run: flutter build apk --release
 
       - name: Build AAB (release)
+        if: steps.keys.outputs.found == 'yes'
         env:
-          KEYSTORE_PATH: keystore.jks
+          KEYSTORE_PATH: ${{ steps.keys.outputs.found == 'yes' && 'keystore.jks' || '' }}
           KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
           KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
           STORE_PASSWORD: ${{ secrets.STORE_PASSWORD }}
@@ -106,6 +116,7 @@ jobs:
           retention-days: 7
 
       - name: Upload Release APK
+        if: steps.keys.outputs.found == 'yes'
         uses: actions/upload-artifact@v4
         with:
           name: fincalc-pro-release-apk
@@ -113,6 +124,7 @@ jobs:
           retention-days: 30
 
       - name: Upload Release AAB
+        if: steps.keys.outputs.found == 'yes'
         uses: actions/upload-artifact@v4
         with:
           name: fincalc-pro-release-aab

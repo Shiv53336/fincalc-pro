@@ -54,14 +54,25 @@ Results are estimates to help you plan. They are not tax or investment advice. F
 ---
 Category: Finance
 Content Rating: Everyone
+Target age: 18 and over (the privacy policy says the same)
+Countries: India only at launch
+Phones: Android only for now
 Contact: fincalcpro.app@gmail.com
-Privacy Policy: put privacy_policy.html online first, then give its address here and in Play Console
+Privacy Policy: not online yet. Put its web address here and in Play Console (see README, "Privacy policy page")
+
+## India only: what to choose in Play Console
+1. Open the app, then **Test and release > Production**, and the **Countries / regions** tab.
+2. Press **Add countries / regions**, tick **India** and nothing else, and save. Leave "Rest of world" off.
+3. Test tracks follow Production unless they were set apart. For a closed test look under **Testing > Closed testing > Manage track > Countries / regions**: India there too.
+4. Give the Premium product (`fincalc_pro_premium`) a price for India only.
+
+Before adding any country in Europe, the UK or Switzerland: set up the European consent message in AdMob, under Privacy & messaging. The app already asks for it. Until then it shows no ads on phones there.
 
 ## Sources of the rules (Google Play asks for them)
 Income Tax Department (incometaxindia.gov.in), EPFO (epfindia.gov.in), PFRDA (pfrda.org.in), National Savings Institute (nsiindia.gov.in)
 
 ## Data safety answers in Play Console
-They have to match the privacy policy: ads by Google AdMob collect device or other IDs, approximate location and app interactions, for advertising and fraud prevention. What people type is not collected.
+They have to match the privacy policy. Google AdMob collects and shares device or other IDs, approximate location (from the IP address), app interactions, and crash and speed reports, for advertising, analytics and fraud prevention. It is encrypted on the way. What people type is not collected.
 
 ## Keywords
 income tax calculator, tax calculator india, new regime tax, old regime tax, sip calculator, emi calculator, home loan emi, gst calculator, hra calculator, epf calculator, ppf calculator, nps calculator, salary calculator, fd calculator, fy 2026-27, tax year 2026-27
