@@ -36,21 +36,25 @@ class ScenarioData {
 
 class ScenarioStorage {
   static const _key = 'saved_scenarios';
-  static const int _freeLimit = 1;
+  static const int freeLimit = 1;
 
   static Future<List<ScenarioData>> loadAll() async {
     final prefs = await SharedPreferences.getInstance();
     final raw = prefs.getString(_key);
     if (raw == null) return [];
-    final List<dynamic> list = jsonDecode(raw) as List;
-    return list.map((e) => ScenarioData.fromJson(e as Map<String, dynamic>)).toList()
-      ..sort((a, b) => b.savedAt.compareTo(a.savedAt));
+    try {
+      final List<dynamic> list = jsonDecode(raw) as List;
+      return list.map((e) => ScenarioData.fromJson(e as Map<String, dynamic>)).toList()
+        ..sort((a, b) => b.savedAt.compareTo(a.savedAt));
+    } catch (_) {
+      return [];
+    }
   }
 
   /// Returns true if saved successfully, false if limit reached.
   static Future<bool> save(ScenarioData scenario) async {
     final existing = await loadAll();
-    if (!PremiumManager.isPremium && existing.length >= _freeLimit) {
+    if (!PremiumManager.isPremium && existing.length >= freeLimit) {
       return false;
     }
     existing.insert(0, scenario);
@@ -66,5 +70,5 @@ class ScenarioStorage {
     await prefs.setString(_key, jsonEncode(existing.map((e) => e.toJson()).toList()));
   }
 
-  static String generateId() => DateTime.now().millisecondsSinceEpoch.toString();
+  static String generateId() => DateTime.now().microsecondsSinceEpoch.toString();
 }

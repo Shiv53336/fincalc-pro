@@ -1,78 +1,52 @@
+import 'dart:async';
 import 'package:flutter/material.dart';
-import 'package:shared_preferences/shared_preferences.dart';
+import 'constants/app_info.dart';
 import 'constants/colors.dart';
+import 'screens/emi_calculator.dart';
 import 'screens/home_screen.dart';
-import 'screens/welcome_screen.dart';
 import 'screens/income_tax_screen.dart';
 import 'screens/sip_calculator.dart';
-import 'screens/emi_calculator.dart';
-import 'services/premium_manager.dart';
+import 'screens/welcome_screen.dart';
 import 'services/ad_service.dart';
-import 'services/purchase_service.dart';
 import 'services/analytics_service.dart';
+import 'services/app_settings.dart';
+import 'services/messenger.dart';
 import 'services/nudge_service.dart';
+import 'services/premium_manager.dart';
+import 'services/purchase_service.dart';
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
 
-  // Core
+  // Only what the first screen needs, all of it read from the phone.
   await PremiumManager.init();
+  await AppSettings.init();
+  runApp(const FinCalcProApp());
 
-  // AdMob
-  await AdService.initialize();
-
-  // IAP
-  await PurchaseService().initialize();
-
-  // Analytics (stub — no Firebase required)
+  // The rest runs behind it, so a slow Google service never holds the app up.
   AnalyticsService.initialize();
-
-  // Track install date for usage nudge
-  await NudgeService.recordInstallDate();
-
-  // Log app open
-  await AnalyticsService.logAppOpened();
-
-  // First-launch detection
-  final prefs = await SharedPreferences.getInstance();
-  final bool onboardingDone = prefs.getBool('onboarding_complete') ?? false;
-
-  runApp(FinCalcProApp(onboardingComplete: onboardingDone));
+  unawaited(NudgeService.recordInstallDate());
+  unawaited(AnalyticsService.logAppOpened());
+  unawaited(PurchaseService().sync());
+  unawaited(AdService.start());
 }
 
 class FinCalcProApp extends StatelessWidget {
-  final bool onboardingComplete;
-  const FinCalcProApp({Key? key, required this.onboardingComplete}) : super(key: key);
+  const FinCalcProApp({Key? key}) : super(key: key);
 
   @override
-  Widget build(BuildContext context) {
-    return MaterialApp(
-      debugShowCheckedModeBanner: false,
-      title: 'FinCalc Pro',
-      theme: ThemeData(
-        primaryColor: AppColors.primary,
-        scaffoldBackgroundColor: AppColors.bg,
-        fontFamily: 'Roboto',
-        appBarTheme: const AppBarTheme(
-          backgroundColor: AppColors.primary,
-          elevation: 0,
-          centerTitle: false,
-          titleTextStyle: TextStyle(fontSize: 18, fontWeight: FontWeight.w600, color: Colors.white),
-          iconTheme: IconThemeData(color: Colors.white),
+  Widget build(BuildContext context) => ValueListenableBuilder(
+        valueListenable: AppSettings.themeMode,
+        builder: (context, mode, _) => MaterialApp(
+          debugShowCheckedModeBanner: false,
+          title: AppInfo.name,
+          scaffoldMessengerKey: messengerKey,
+          theme: buildTheme(Brightness.light),
+          darkTheme: buildTheme(Brightness.dark),
+          themeMode: mode,
+          home: AppSettings.onboardingComplete ? const MainNavigationScreen() : const WelcomeScreen(),
         ),
-        elevatedButtonTheme: ElevatedButtonThemeData(
-          style: ElevatedButton.styleFrom(
-            backgroundColor: AppColors.accent,
-            foregroundColor: Colors.white,
-            padding: const EdgeInsets.symmetric(vertical: 16),
-            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
-            textStyle: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700),
-          ),
-        ),
-      ),
-      home: onboardingComplete ? const MainNavigationScreen() : const WelcomeScreen(),
-    );
-  }
+      );
 }
 
 class MainNavigationScreen extends StatefulWidget {
@@ -82,60 +56,59 @@ class MainNavigationScreen extends StatefulWidget {
 }
 
 class _MainNavigationScreenState extends State<MainNavigationScreen> {
-  int _currentIndex = 0;
+  int _tab = 0;
 
-  final List<Widget> _screens = const [
-    HomeScreen(),
-    IncomeTaxInputScreen(),
-    SipCalculatorScreen(),
-    EmiCalculatorScreen(),
+  /// Tabs opened so far. They stay alive, so nothing typed is lost.
+  final Set<int> _opened = {0};
+
+  static const _tabs = [
+    (Icons.home_rounded, 'Home', HomeScreen()),
+    (Icons.receipt_long_rounded, 'Tax', IncomeTaxInputScreen()),
+    (Icons.show_chart_rounded, 'Invest', SipCalculatorScreen()),
+    (Icons.home_work_rounded, 'Loans', EmiCalculatorScreen()),
   ];
+
+  void _open(int i) => setState(() {
+        FocusManager.instance.primaryFocus?.unfocus();
+        _tab = i;
+        _opened.add(i);
+      });
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      body: _screens[_currentIndex],
-      bottomNavigationBar: Container(
-        decoration: BoxDecoration(
-          color: Colors.white,
-          boxShadow: [BoxShadow(color: Colors.black.withOpacity(0.05), blurRadius: 10, offset: const Offset(0, -2))],
-        ),
-        child: SafeArea(
-          child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 8),
-            child: Row(
-              mainAxisAlignment: MainAxisAlignment.spaceAround,
-              children: [
-                _buildNavItem(Icons.home_rounded, 'Home', 0),
-                _buildNavItem(Icons.receipt_long_rounded, 'Tax', 1),
-                _buildNavItem(Icons.show_chart_rounded, 'Invest', 2),
-                _buildNavItem(Icons.home_work_rounded, 'Loans', 3),
-              ],
-            ),
+    final c = context.colors;
+    // Back goes to Home first, and closes the app only from there.
+    return PopScope(
+      canPop: _tab == 0,
+      onPopInvokedWithResult: (didPop, _) {
+        if (!didPop) _open(0);
+      },
+      child: Scaffold(
+        body: IndexedStack(index: _tab, children: [
+          for (int i = 0; i < _tabs.length; i++)
+            TickerMode(enabled: i == _tab, child: _opened.contains(i) ? _tabs[i].$3 : const SizedBox.shrink()),
+        ]),
+        bottomNavigationBar: NavigationBarTheme(
+          data: NavigationBarThemeData(
+            backgroundColor: c.card,
+            surfaceTintColor: Colors.transparent,
+            indicatorColor: c.accentSoft,
+            iconTheme: WidgetStateProperty.resolveWith(
+                (s) => IconThemeData(color: s.contains(WidgetState.selected) ? c.accent : c.textLight)),
+            labelTextStyle: WidgetStateProperty.resolveWith((s) => TextStyle(
+                fontSize: 12,
+                fontWeight: s.contains(WidgetState.selected) ? FontWeight.w700 : FontWeight.w500,
+                color: s.contains(WidgetState.selected) ? c.accent : c.textLight)),
+          ),
+          child: NavigationBar(
+            selectedIndex: _tab,
+            onDestinationSelected: _open,
+            height: 68,
+            destinations: [
+              for (final (icon, label, _) in _tabs) NavigationDestination(icon: Icon(icon), label: label, tooltip: ''),
+            ],
           ),
         ),
-      ),
-    );
-  }
-
-  Widget _buildNavItem(IconData icon, String label, int index) {
-    final isActive = _currentIndex == index;
-    return GestureDetector(
-      onTap: () => setState(() => _currentIndex = index),
-      child: AnimatedContainer(
-        duration: const Duration(milliseconds: 200),
-        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-        decoration: BoxDecoration(
-          color: isActive ? AppColors.accent.withOpacity(0.1) : Colors.transparent,
-          borderRadius: BorderRadius.circular(12),
-        ),
-        child: Column(mainAxisSize: MainAxisSize.min, children: [
-          Icon(icon, color: isActive ? AppColors.accent : AppColors.textLight, size: 24),
-          const SizedBox(height: 2),
-          Text(label, style: TextStyle(fontSize: 11,
-              fontWeight: isActive ? FontWeight.w700 : FontWeight.w400,
-              color: isActive ? AppColors.accent : AppColors.textLight)),
-        ]),
       ),
     );
   }

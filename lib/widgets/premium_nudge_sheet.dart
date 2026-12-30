@@ -1,128 +1,96 @@
 import 'package:flutter/material.dart';
 import '../constants/colors.dart';
-import '../services/purchase_service.dart';
-import '../services/nudge_service.dart';
 import '../services/analytics_service.dart';
+import '../services/nudge_service.dart';
+import '../services/purchase_service.dart';
+import 'shared_widgets.dart';
+
+/// What Premium holds. Every offer in the app reads this one list.
+const List<String> premiumFeatures = [
+  'Full loan prepayment table and PDF',
+  'Unlimited goals, with a yearly table',
+  'Health score details and tips',
+  'Unlimited saved calculations',
+  'Unlimited PDFs',
+  'No ads',
+];
 
 class PremiumNudgeSheet extends StatelessWidget {
-  final String nudgeId;
-  final String headline;
-  final String body;
-  final String ctaLabel;
+  final String headline, body;
+  const PremiumNudgeSheet({Key? key, required this.headline, required this.body}) : super(key: key);
 
-  const PremiumNudgeSheet({
-    Key? key,
-    required this.nudgeId,
-    required this.headline,
-    required this.body,
-    this.ctaLabel = 'Unlock Premium — Rs.99',
-  }) : super(key: key);
-
-  /// Show the nudge bottom sheet if cooldown allows.
-  static Future<void> showIfEligible(
-    BuildContext context, {
-    required String nudgeId,
-    required String headline,
-    required String body,
-    String ctaLabel = 'Unlock Premium — Rs.99',
-  }) async {
-    final ok = await NudgeService.shouldShowNudge(nudgeId);
-    if (!ok) return;
-    if (!context.mounted) return;
+  /// Shows the offer unless it was shown in the last few days.
+  static Future<void> showIfEligible(BuildContext context,
+      {required String nudgeId, required String headline, required String body}) async {
+    if (!await NudgeService.shouldShowNudge(nudgeId)) return;
+    // Not over another page, dialog or sheet.
+    if (!context.mounted || !(ModalRoute.of(context)?.isCurrent ?? true)) return;
     await NudgeService.markNudgeShown(nudgeId);
     await AnalyticsService.logPremiumPromptShown(nudgeId);
-    showModalBottomSheet(
-      context: context,
-      backgroundColor: Colors.transparent,
-      builder: (_) => PremiumNudgeSheet(
-        nudgeId: nudgeId,
-        headline: headline,
-        body: body,
-        ctaLabel: ctaLabel,
-      ),
-    );
+    if (context.mounted) await show(context, headline: headline, body: body);
   }
+
+  static Future<void> show(BuildContext context, {required String headline, required String body}) =>
+      showModalBottomSheet<void>(
+        context: context,
+        isScrollControlled: true,
+        useSafeArea: true,
+        showDragHandle: true,
+        constraints: const BoxConstraints(maxWidth: 640),
+        builder: (_) => PremiumNudgeSheet(headline: headline, body: body),
+      );
 
   @override
   Widget build(BuildContext context) {
-    return Container(
-      decoration: const BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
-      ),
-      padding: const EdgeInsets.fromLTRB(24, 12, 24, 32),
-      child: Column(mainAxisSize: MainAxisSize.min, children: [
-        // Handle
-        Container(width: 40, height: 4, decoration: BoxDecoration(color: AppColors.border, borderRadius: BorderRadius.circular(2))),
-        const SizedBox(height: 20),
-
-        // Icon
-        Container(
-          width: 56, height: 56,
-          decoration: BoxDecoration(
-            gradient: const LinearGradient(colors: [AppColors.gold, Color(0xFFED8936)]),
-            borderRadius: BorderRadius.circular(16),
-          ),
-          child: const Center(child: Text('✨', style: TextStyle(fontSize: 28))),
-        ),
-        const SizedBox(height: 16),
-
-        Text(headline, style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w800, color: AppColors.text), textAlign: TextAlign.center),
-        const SizedBox(height: 8),
-        Text(body, style: const TextStyle(fontSize: 14, color: AppColors.textMed, height: 1.5), textAlign: TextAlign.center),
-        const SizedBox(height: 20),
-
-        // Feature pills
-        Wrap(spacing: 8, runSpacing: 8, alignment: WrapAlignment.center, children: const [
-          _FeaturePill('Loan Prepayment'),
-          _FeaturePill('Unlimited Goals'),
-          _FeaturePill('Health Score'),
-          _FeaturePill('Save & Compare'),
-          _FeaturePill('Unlimited PDFs'),
-          _FeaturePill('No Ads'),
-        ]),
-        const SizedBox(height: 24),
-
-        // CTA
-        SizedBox(
-          width: double.infinity,
-          child: ElevatedButton(
-            onPressed: () {
-              Navigator.pop(context);
-              PurchaseService().buyPremium(context);
-            },
-            style: ElevatedButton.styleFrom(
-              backgroundColor: AppColors.gold,
-              padding: const EdgeInsets.symmetric(vertical: 16),
-              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+    final c = context.colors;
+    // The words scroll if they have to; both buttons always stay in view.
+    return SafeArea(
+      top: false,
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(20, 0, 20, 8),
+        child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          Flexible(
+            child: SingleChildScrollView(
+              child: Column(children: [
+                Text(headline,
+                    textAlign: TextAlign.center,
+                    style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800, color: c.text)),
+                const SizedBox(height: 8),
+                Text(body, textAlign: TextAlign.center, style: TextStyle(fontSize: 14, color: c.textMed, height: 1.45)),
+                const SizedBox(height: 14),
+                for (final f in premiumFeatures) PremiumBullet(f),
+                const SizedBox(height: 10),
+              ]),
             ),
-            child: Text(ctaLabel, style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700, color: Colors.white)),
           ),
-        ),
-        const SizedBox(height: 10),
-        TextButton(
-          onPressed: () => Navigator.pop(context),
-          child: const Text('Maybe Later', style: TextStyle(color: AppColors.textLight, fontSize: 13)),
-        ),
-      ]),
+          ValueListenableBuilder(
+            valueListenable: PurchaseService().price,
+            builder: (context, price, _) => GoldButton(
+              label: 'Unlock Premium for $price',
+              onPressed: () {
+                Navigator.pop(context);
+                PurchaseService().buyPremium();
+              },
+            ),
+          ),
+          TextButton(
+              onPressed: () => Navigator.pop(context), child: Text('Maybe later', style: TextStyle(color: c.textMed))),
+        ]),
+      ),
     );
   }
 }
 
-class _FeaturePill extends StatelessWidget {
-  final String label;
-  const _FeaturePill(this.label);
-
+class PremiumBullet extends StatelessWidget {
+  final String text;
+  const PremiumBullet(this.text, {Key? key}) : super(key: key);
   @override
-  Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
-      decoration: BoxDecoration(
-        color: AppColors.goldLight,
-        borderRadius: BorderRadius.circular(20),
-        border: Border.all(color: AppColors.gold.withOpacity(0.4)),
-      ),
-      child: Text(label, style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w600, color: AppColors.text)),
-    );
-  }
+  Widget build(BuildContext context) => Padding(
+        padding: const EdgeInsets.only(bottom: 6),
+        child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Icon(Icons.check_circle_rounded, color: context.colors.success, size: 18),
+          const SizedBox(width: 8),
+          Expanded(child: Text(text, style: TextStyle(fontSize: 14, color: context.colors.text))),
+        ]),
+      );
 }
