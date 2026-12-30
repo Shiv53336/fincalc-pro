@@ -1,110 +1,64 @@
-import 'package:flutter/material.dart';
-import 'package:pdf/pdf.dart';
+import 'package:flutter/material.dart' show BuildContext;
 import 'package:pdf/widgets.dart' as pw;
+import '../engine/finance.dart';
 import '../utils/formatters.dart';
-import '../screens/prepayment_calculator.dart';
+import 'emi_pdf.dart';
 import 'pdf_service.dart';
 
 class PrepaymentPdfGenerator {
-  static const _success = PdfColor.fromInt(0xFF38A169);
-  static const _danger = PdfColor.fromInt(0xFFE53E3E);
-  static const _navy = PdfColor.fromInt(0xFF1A365D);
+  static Future<void> generateAndShare(BuildContext context,
+          {required double loan,
+          required double rate,
+          required int years,
+          required double extra,
+          required String how,
+          required PrepaymentResult result}) =>
+      PdfService.share(context,
+          name: 'prepayment-report',
+          make: () => build(loan: loan, rate: rate, years: years, extra: extra, how: how, result: result));
 
-  static Future<void> generateAndShare(
-    BuildContext context, {
-    required double loanAmount,
-    required double interestRate,
-    required int tenureYears,
-    required double prepaymentAmount,
-    required String prepaymentType,
-    required PrepaymentResult result,
-  }) async {
-    final typeLabel = prepaymentType == 'one_time'
-        ? 'One-Time'
-        : prepaymentType == 'yearly'
-            ? 'Yearly'
-            : 'Monthly';
-
-    await PdfService.generateAndShare(
-      context,
-      title: 'Loan Prepayment Simulator',
-      subtitle: '${formatRupee(loanAmount)} @ ${interestRate.toStringAsFixed(1)}% for $tenureYears years',
-      filename: 'prepayment_report_${DateTime.now().millisecondsSinceEpoch}.pdf',
+  static Future<pw.Document> build(
+      {required double loan,
+      required double rate,
+      required int years,
+      required double extra,
+      required String how,
+      required PrepaymentResult result}) {
+    List<String> line(PrepaymentRow r) =>
+        [r.label, formatRupee(r.payment), formatRupee(r.interest), formatRupee(r.balance)];
+    const colors = {2: pdfRed, 3: pdfNavy};
+    return PdfService.build(
+      title: 'Loan Prepayment Report',
+      subtitle: '${formatRupee(loan)} at ${formatPercent(rate)} for ${formatYears(years)}',
+      note: loanPdfNote,
       content: [
-        PdfService.resultBox('Interest Saved', formatRupee(result.interestSaved), color: _success),
-        pw.SizedBox(height: 4),
-        PdfService.resultBoxRow(
-          'Without Prepayment', formatRupee(result.totalInterestWithout), _danger,
-          'With Prepayment', formatRupee(result.totalInterestWith), _success,
-        ),
-        pw.SizedBox(height: 16),
-        PdfService.sectionTitle('Loan Details'),
-        PdfService.card(children: [
-          PdfService.tableRow('Loan Amount', formatRupee(loanAmount), 0),
-          PdfService.tableRow('Interest Rate', '${interestRate.toStringAsFixed(1)}% p.a.', 1),
-          PdfService.tableRow('Loan Tenure', '$tenureYears years', 2),
-          PdfService.tableRow('Monthly EMI', formatRupee(result.emi), 3, bold: true),
+        PdfService.boxes([
+          ('Interest saved', formatRupee(result.interestSaved), pdfGreen),
+          ('Interest without it', formatRupee(result.interestWithout), pdfRed),
+          ('Interest with it', formatRupee(result.interestWith), pdfNavy),
         ]),
-        PdfService.sectionTitle('Prepayment Details'),
-        PdfService.card(children: [
-          PdfService.tableRow('Type', typeLabel, 0),
-          PdfService.tableRow('Amount', formatRupee(prepaymentAmount), 1),
-          PdfService.tableRow('Original Tenure', '${result.originalMonths} months', 2),
-          PdfService.tableRow('New Tenure', '${result.newMonths} months', 3, bold: true),
-          PdfService.tableRow(
-            'Tenure Reduced',
-            '${result.yearsSaved > 0 ? "${result.yearsSaved} yr " : ""}${result.monthsSaved > 0 ? "${result.monthsSaved} mo" : ""}',
-            4,
-            bold: true,
-            valueColor: _success,
-          ),
-        ]),
-        if (result.table.isNotEmpty) ...[
-          PdfService.sectionTitle('Amortization Summary'),
-          PdfService.card(children: [
-            pw.Container(
-              padding: const pw.EdgeInsets.symmetric(vertical: 6, horizontal: 8),
-              decoration: const pw.BoxDecoration(color: _navy),
-              child: pw.Row(children: [
-                _cell('Month', 50, isHeader: true),
-                _cell('Payment (Rs.)', 110, isHeader: true),
-                _cell('Interest (Rs.)', 110, isHeader: true),
-                _cell('Balance (Rs.)', 110, isHeader: true),
-              ]),
-            ),
-            ...result.table.asMap().entries.map((e) {
-              final row = e.value;
-              final even = e.key % 2 == 0;
-              return pw.Container(
-                padding: const pw.EdgeInsets.symmetric(vertical: 5, horizontal: 8),
-                decoration: pw.BoxDecoration(
-                  color: even ? const PdfColor.fromInt(0xFFF7FAFC) : PdfColors.white,
-                ),
-                child: pw.Row(children: [
-                  _cell('${row.month}', 50),
-                  _cell(formatIndian(row.payment), 110),
-                  _cell(formatIndian(row.interest), 110, color: _danger),
-                  _cell(formatIndian(row.balance), 110, color: _navy),
-                ]),
-              );
-            }),
-          ]),
-        ],
+        ...PdfService.section(
+            'Your loan and the extra payment',
+            PdfService.facts([
+              ('Loan amount', formatRupee(loan)),
+              ('Interest rate', '${formatPercent(rate)} a year'),
+              ('Monthly EMI', formatRupee(result.emi)),
+              ('Extra payment', formatRupee(extra)),
+              ('When', how),
+              ('Period without it', formatMonths(result.originalMonths)),
+              ('Period with it', formatMonths(result.newMonths)),
+              ('Ends sooner by', formatMonths(result.monthsSaved)),
+            ], bold: const {7})),
+        ...PdfService.section(
+            'The first year, month by month',
+            PdfService.table(const ['Month', 'Paid', 'Interest', 'Still to pay'], [for (final r in result.monthRows) line(r)],
+                colors: colors)),
+        if (result.yearRows.isNotEmpty)
+          ...PdfService.section(
+              'After that, each year added up',
+              PdfService.table(const ['Year', 'Paid', 'Interest', 'Still to pay'], [for (final r in result.yearRows) line(r)],
+                  colors: colors)),
       ],
-    );
-  }
-
-  static pw.Widget _cell(String text, double width, {bool isHeader = false, PdfColor? color}) {
-    return pw.SizedBox(
-      width: width,
-      child: pw.Text(
-        text,
-        style: pw.TextStyle(
-          fontSize: 8,
-          fontWeight: isHeader ? pw.FontWeight.bold : pw.FontWeight.normal,
-          color: isHeader ? PdfColors.white : (color ?? const PdfColor.fromInt(0xFF4A5568)),
-        ),
-      ),
     );
   }
 }

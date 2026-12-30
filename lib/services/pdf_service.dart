@@ -1,312 +1,197 @@
 import 'dart:io';
+import 'dart:math';
+import 'package:flutter/material.dart' show BuildContext;
+import 'package:flutter/services.dart' show rootBundle;
+import 'package:path_provider/path_provider.dart';
 import 'package:pdf/pdf.dart';
 import 'package:pdf/widgets.dart' as pw;
-import 'package:path_provider/path_provider.dart';
-import 'package:share_plus/share_plus.dart';
-import 'package:printing/printing.dart';
-import 'package:flutter/material.dart';
-import '../constants/colors.dart';
-import 'premium_manager.dart';
-import 'nudge_service.dart';
+import '../constants/app_info.dart';
 import '../widgets/premium_nudge_sheet.dart';
+import 'analytics_service.dart';
+import 'messenger.dart';
+import 'nudge_service.dart';
+import 'premium_manager.dart';
+import 'sharing.dart';
 
-/// Brand colors for PDF
-const _navy = PdfColor.fromInt(0xFF1A365D);
-const _accent = PdfColor.fromInt(0xFF3182CE);
-const _success = PdfColor.fromInt(0xFF38A169);
-const _textMed = PdfColor.fromInt(0xFF4A5568);
-const _textLight = PdfColor.fromInt(0xFF718096);
-const _bg = PdfColor.fromInt(0xFFF7FAFC);
-const _border = PdfColor.fromInt(0xFFE2E8F0);
-const _white = PdfColor.fromInt(0xFFFFFFFF);
+const pdfNavy = PdfColor.fromInt(0xFF1A365D);
+const pdfGreen = PdfColor.fromInt(0xFF276749);
+const pdfRed = PdfColor.fromInt(0xFFC53030);
+const pdfText = PdfColor.fromInt(0xFF1A202C);
+const pdfGrey = PdfColor.fromInt(0xFF4A5568);
+const _onNavy = PdfColor.fromInt(0xFFDCE6F2);
+const _soft = PdfColor.fromInt(0xFFF7FAFC);
+const _border = PdfColor.fromInt(0xFFCBD5E0);
+
+/// A4 less the margins on both sides.
+const double _pageWidth = 595 - 72;
+
+/// One line that shrinks to fit, so that an amount never breaks in two.
+pw.Widget pdfFit(String text, pw.TextStyle style, {pw.Alignment alignment = pw.Alignment.center}) =>
+    pw.FittedBox(fit: pw.BoxFit.scaleDown, alignment: alignment, child: pw.Text(text, style: style, maxLines: 1));
 
 class PdfService {
-  /// Builds a branded PDF document with header, content, and footer
-  static pw.Document buildDocument({
-    required String title,
-    required String subtitle,
-    required List<pw.Widget> content,
-  }) {
-    final pdf = pw.Document(
-      author: 'FinCalc Pro',
-      title: title,
+  /// A branded report. The font is in the app, because the ones built into PDF
+  /// readers have no rupee sign.
+  static Future<pw.Document> build(
+      {required String title, required String subtitle, required String note, required List<pw.Widget> content}) async {
+    final theme = pw.ThemeData.withFont(
+      base: pw.Font.ttf(await rootBundle.load('assets/fonts/Roboto-Regular.ttf')),
+      bold: pw.Font.ttf(await rootBundle.load('assets/fonts/Roboto-Bold.ttf')),
     );
-
-    pdf.addPage(
-      pw.MultiPage(
-        pageFormat: PdfPageFormat.a4,
-        margin: const pw.EdgeInsets.all(40),
-        header: (context) => _buildHeader(title, subtitle),
-        footer: (context) => _buildFooter(context),
-        build: (context) => content,
+    final pdf = pw.Document(author: AppInfo.name, title: title, theme: theme);
+    final now = DateTime.now();
+    pdf.addPage(pw.MultiPage(
+      pageFormat: PdfPageFormat.a4,
+      margin: const pw.EdgeInsets.fromLTRB(36, 32, 36, 28),
+      header: (_) => pw.Container(
+        padding: const pw.EdgeInsets.all(14),
+        margin: const pw.EdgeInsets.only(bottom: 14),
+        decoration: pw.BoxDecoration(color: pdfNavy, borderRadius: pw.BorderRadius.circular(10)),
+        child: pw.Row(children: [
+          pw.Expanded(
+            child: pw.Column(crossAxisAlignment: pw.CrossAxisAlignment.start, children: [
+              pw.Text(title,
+                  style: pw.TextStyle(color: PdfColors.white, fontSize: 17, fontWeight: pw.FontWeight.bold)),
+              pw.SizedBox(height: 3),
+              pw.Text(subtitle, style: const pw.TextStyle(color: _onNavy, fontSize: 10)),
+            ]),
+          ),
+          pw.SizedBox(width: 12),
+          pw.Column(crossAxisAlignment: pw.CrossAxisAlignment.end, children: [
+            pw.Text(AppInfo.name,
+                style: pw.TextStyle(color: PdfColors.white, fontSize: 12, fontWeight: pw.FontWeight.bold)),
+            pw.SizedBox(height: 3),
+            pw.Text('Made on ${now.day}/${now.month}/${now.year}',
+                style: const pw.TextStyle(color: _onNavy, fontSize: 9)),
+          ]),
+        ]),
       ),
-    );
-
+      footer: (context) => pw.Container(
+        margin: const pw.EdgeInsets.only(top: 10),
+        padding: const pw.EdgeInsets.only(top: 6),
+        decoration: const pw.BoxDecoration(border: pw.Border(top: pw.BorderSide(color: _border, width: 0.5))),
+        child: pw.Row(crossAxisAlignment: pw.CrossAxisAlignment.start, children: [
+          pw.Expanded(child: pw.Text(note, style: const pw.TextStyle(color: pdfGrey, fontSize: 8))),
+          pw.SizedBox(width: 12),
+          pw.Text('Page ${context.pageNumber} of ${context.pagesCount}',
+              style: const pw.TextStyle(color: pdfGrey, fontSize: 8)),
+        ]),
+      ),
+      build: (_) => content,
+    ));
     return pdf;
   }
 
-  /// Branded header with gradient-style bar
-  static pw.Widget _buildHeader(String title, String subtitle) {
-    return pw.Container(
-      padding: const pw.EdgeInsets.all(16),
-      margin: const pw.EdgeInsets.only(bottom: 20),
-      decoration: pw.BoxDecoration(
-        color: _navy,
-        borderRadius: pw.BorderRadius.circular(12),
-      ),
-      child: pw.Row(
-        mainAxisAlignment: pw.MainAxisAlignment.spaceBetween,
-        children: [
-          pw.Column(
-            crossAxisAlignment: pw.CrossAxisAlignment.start,
-            children: [
-              pw.Text(title,
-                  style: pw.TextStyle(
-                      color: _white,
-                      fontSize: 18,
-                      fontWeight: pw.FontWeight.bold)),
-              pw.SizedBox(height: 4),
-              pw.Text(subtitle,
-                  style: const pw.TextStyle(color: _textLight, fontSize: 10)),
-            ],
-          ),
-          pw.Column(
-            crossAxisAlignment: pw.CrossAxisAlignment.end,
-            children: [
-              pw.Text('FinCalc Pro',
-                  style: pw.TextStyle(
-                      color: _accent,
-                      fontSize: 14,
-                      fontWeight: pw.FontWeight.bold)),
-              pw.SizedBox(height: 2),
-              pw.Text(
-                'Generated: ${DateTime.now().day}/${DateTime.now().month}/${DateTime.now().year}',
-                style: const pw.TextStyle(color: _textLight, fontSize: 9),
-              ),
-            ],
+  /// Result boxes side by side, all the same height.
+  static pw.Widget boxes(List<(String, String, PdfColor)> items) => pw.Row(children: [
+        for (final (i, (label, value, color)) in items.indexed) ...[
+          if (i > 0) pw.SizedBox(width: 10),
+          pw.Expanded(
+            child: pw.Container(
+              padding: const pw.EdgeInsets.symmetric(horizontal: 10, vertical: 12),
+              decoration: pw.BoxDecoration(
+                  color: _soft, borderRadius: pw.BorderRadius.circular(8), border: pw.Border.all(color: color, width: 1.2)),
+              child: pw.Column(children: [
+                pw.Text(label, style: const pw.TextStyle(color: pdfGrey, fontSize: 10)),
+                pw.SizedBox(height: 4),
+                pdfFit(value, pw.TextStyle(color: color, fontSize: 18, fontWeight: pw.FontWeight.bold)),
+              ]),
+            ),
           ),
         ],
-      ),
-    );
-  }
+      ]);
 
-  /// Footer with branding and page number
-  static pw.Widget _buildFooter(pw.Context context) {
-    return pw.Container(
-      margin: const pw.EdgeInsets.only(top: 16),
-      padding: const pw.EdgeInsets.only(top: 8),
-      decoration: const pw.BoxDecoration(
-        border: pw.Border(top: pw.BorderSide(color: _border, width: 0.5)),
-      ),
-      child: pw.Row(
-        mainAxisAlignment: pw.MainAxisAlignment.spaceBetween,
-        children: [
-          pw.Text(
-            'This is an estimate for informational purposes only. Consult a tax professional.',
-            style: const pw.TextStyle(color: _textLight, fontSize: 7),
-          ),
-          pw.Text(
-            'Page ${context.pageNumber} of ${context.pagesCount}',
-            style: const pw.TextStyle(color: _textLight, fontSize: 8),
-          ),
-        ],
-      ),
-    );
-  }
+  /// A heading that never sits at the foot of a page with its table on the
+  /// next one: it moves to a new page unless [needs] points are free.
+  static List<pw.Widget> section(String title, pw.Widget body, {double needs = 90}) => [
+        pw.NewPage(freeSpace: needs),
+        pw.Padding(
+          padding: const pw.EdgeInsets.only(top: 14, bottom: 6),
+          child: pw.Text(title, style: pw.TextStyle(color: pdfNavy, fontSize: 12, fontWeight: pw.FontWeight.bold)),
+        ),
+        body,
+      ];
 
-  // ─── REUSABLE TABLE COMPONENTS ─────────────────────────────
+  /// Full-width table. Its column names come back at the top of every page.
+  static pw.Widget table(List<String> columns, List<List<String>> rows,
+      {Map<int, PdfColor> colors = const {}, Set<int> boldRows = const {}, Map<int, double> widths = const {}, double row = 5}) {
+    final int count = columns.isEmpty ? rows.first.length : columns.length;
+    final List<double> shares = [for (int i = 0; i < count; i++) widths[i] ?? (i == 0 ? 1 : 2)];
+    final double all = shares.fold(0, (a, b) => a + b);
 
-  /// Section title
-  static pw.Widget sectionTitle(String text) {
-    return pw.Padding(
-      padding: const pw.EdgeInsets.only(bottom: 8, top: 16),
-      child: pw.Text(text,
+    pw.Widget cell(String text, int column, {bool header = false, bool bold = false}) {
+      // Smaller letters for a long amount, so that it stays on one line. A
+      // letter is about 0.6 of its size wide.
+      final double room = _pageWidth * shares[column] / all - 20;
+      final double size = min(9.5, room / (max(text.length, 1) * 0.6));
+      return pw.Container(
+        padding: pw.EdgeInsets.symmetric(horizontal: 10, vertical: row),
+        alignment: column == 0 ? pw.Alignment.centerLeft : pw.Alignment.centerRight,
+        child: pw.Text(
+          text,
+          maxLines: 1,
           style: pw.TextStyle(
-              color: _navy, fontSize: 13, fontWeight: pw.FontWeight.bold)),
-    );
-  }
+              fontSize: size,
+              fontWeight: header || bold ? pw.FontWeight.bold : pw.FontWeight.normal,
+              color: header ? PdfColors.white : (colors[column] ?? pdfText)),
+        ),
+      );
+    }
 
-  /// Key-value row for breakdowns
-  static pw.Widget dataRow(String label, String value,
-      {bool bold = false, PdfColor? valueColor}) {
-    return pw.Container(
-      padding: const pw.EdgeInsets.symmetric(vertical: 6, horizontal: 12),
-      child: pw.Row(
-        mainAxisAlignment: pw.MainAxisAlignment.spaceBetween,
-        children: [
-          pw.Text(label,
-              style: pw.TextStyle(
-                  color: bold ? _navy : _textMed,
-                  fontSize: bold ? 11 : 10,
-                  fontWeight: bold ? pw.FontWeight.bold : pw.FontWeight.normal)),
-          pw.Text(value,
-              style: pw.TextStyle(
-                  color: valueColor ?? (bold ? _navy : _textMed),
-                  fontSize: bold ? 11 : 10,
-                  fontWeight: bold ? pw.FontWeight.bold : pw.FontWeight.normal)),
-        ],
-      ),
-    );
-  }
-
-  /// Alternating row for tables
-  static pw.Widget tableRow(String label, String value, int index,
-      {bool bold = false, PdfColor? valueColor}) {
-    return pw.Container(
-      padding: const pw.EdgeInsets.symmetric(vertical: 6, horizontal: 12),
-      decoration: pw.BoxDecoration(
-        color: index % 2 == 0 ? _white : _bg,
-      ),
-      child: pw.Row(
-        mainAxisAlignment: pw.MainAxisAlignment.spaceBetween,
-        children: [
-          pw.Text(label,
-              style: pw.TextStyle(
-                  color: bold ? _navy : _textMed,
-                  fontSize: bold ? 11 : 10,
-                  fontWeight: bold ? pw.FontWeight.bold : pw.FontWeight.normal)),
-          pw.Text(value,
-              style: pw.TextStyle(
-                  color: valueColor ?? (bold ? _navy : _textMed),
-                  fontSize: bold ? 11 : 10,
-                  fontWeight: bold ? pw.FontWeight.bold : pw.FontWeight.normal)),
-        ],
-      ),
-    );
-  }
-
-  /// Highlighted result box
-  static pw.Widget resultBox(String label, String value,
-      {PdfColor color = _success}) {
-    return pw.Container(
-      padding: const pw.EdgeInsets.all(16),
-      margin: const pw.EdgeInsets.symmetric(vertical: 8),
-      decoration: pw.BoxDecoration(
-        color: _bg,
-        borderRadius: pw.BorderRadius.circular(10),
-        border: pw.Border.all(color: color, width: 1.5),
-      ),
-      child: pw.Column(
-        children: [
-          pw.Text(label,
-              style: const pw.TextStyle(color: _textLight, fontSize: 10)),
-          pw.SizedBox(height: 4),
-          pw.Text(value,
-              style: pw.TextStyle(
-                  color: color, fontSize: 22, fontWeight: pw.FontWeight.bold)),
-        ],
-      ),
-    );
-  }
-
-  /// Two-column result boxes side by side
-  static pw.Widget resultBoxRow(
-      String label1, String value1, PdfColor color1,
-      String label2, String value2, PdfColor color2) {
-    return pw.Row(
+    return pw.Table(
+      border: pw.TableBorder.all(color: _border, width: 0.5),
+      columnWidths: {
+        for (int i = 0; i < count; i++) i: pw.FlexColumnWidth(shares[i]),
+      },
       children: [
-        pw.Expanded(child: resultBox(label1, value1, color: color1)),
-        pw.SizedBox(width: 12),
-        pw.Expanded(child: resultBox(label2, value2, color: color2)),
+        if (columns.isNotEmpty)
+          pw.TableRow(
+              repeat: true,
+              decoration: const pw.BoxDecoration(color: pdfNavy),
+              children: [for (int i = 0; i < columns.length; i++) cell(columns[i], i, header: true)]),
+        for (int r = 0; r < rows.length; r++)
+          pw.TableRow(
+            decoration: pw.BoxDecoration(color: r.isEven ? PdfColors.white : _soft),
+            children: [for (int i = 0; i < rows[r].length; i++) cell(rows[r][i], i, bold: boldRows.contains(r))],
+          ),
       ],
     );
   }
 
-  /// Divider line
-  static pw.Widget divider() {
-    return pw.Container(
-      margin: const pw.EdgeInsets.symmetric(vertical: 8),
-      decoration: const pw.BoxDecoration(
-        border: pw.Border(bottom: pw.BorderSide(color: _border, width: 0.5)),
-      ),
-    );
-  }
+  /// Names and values, one under the other.
+  static pw.Widget facts(List<(String, String)> rows, {Set<int> bold = const {}}) =>
+      table(const [], [for (final (a, b) in rows) [a, b]], boldRows: bold, widths: const {0: 1, 1: 1});
 
-  /// Card container
-  static pw.Widget card({required List<pw.Widget> children}) {
-    return pw.Container(
-      padding: const pw.EdgeInsets.all(12),
-      margin: const pw.EdgeInsets.only(bottom: 12),
-      decoration: pw.BoxDecoration(
-        borderRadius: pw.BorderRadius.circular(8),
-        border: pw.Border.all(color: _border),
-      ),
-      child: pw.Column(
-        crossAxisAlignment: pw.CrossAxisAlignment.start,
-        children: children,
-      ),
-    );
-  }
-
-  // ─── SAVE & SHARE ──────────────────────────────────────────
-
-  /// Save PDF to temp directory and return File
-  static Future<File> savePdf(pw.Document pdf, String filename) async {
-    final dir = await getTemporaryDirectory();
-    final file = File('${dir.path}/$filename');
-    final bytes = await pdf.save();
-    await file.writeAsBytes(bytes);
-    return file;
-  }
-
-  /// Share PDF via system share sheet
-  static Future<void> sharePdf(File file, {String? text}) async {
-    await Share.shareXFiles(
-      [XFile(file.path)],
-      text: text ?? 'Generated by FinCalc Pro',
-    );
-  }
-
-  /// Preview PDF using printing package
-  static Future<void> previewPdf(BuildContext context, pw.Document pdf) async {
-    await Printing.layoutPdf(
-      onLayout: (PdfPageFormat format) async => pdf.save(),
-    );
-  }
-
-  /// One-shot: generate, save, and share — with free tier limit check.
-  static Future<void> generateAndShare(
-    BuildContext context, {
-    required String title,
-    required String subtitle,
-    required String filename,
-    required List<pw.Widget> content,
-  }) async {
-    // Check PDF export limit for free users
-    if (!PremiumManager.isPremium) {
-      final limitInfo = await NudgeService.checkPdfLimit();
-      final canExport = limitInfo['canExport'] == 1;
-      final remaining = limitInfo['remaining'] ?? 0;
-
-      if (!canExport) {
-        if (context.mounted) {
-          await PremiumNudgeSheet.showIfEligible(
-            context,
-            nudgeId: 'pdf_limit',
-            headline: 'Monthly PDF Limit Reached',
-            body: 'You\'ve used all 3 free exports this month.\nUpgrade to Premium for unlimited PDF exports.',
-            ctaLabel: 'Unlock Unlimited PDFs — Rs.99',
-          );
-        }
-        return;
-      }
-
-      // Warn when on last free export
-      if (remaining == 1 && context.mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text('Last free PDF export this month. Upgrade for unlimited.'),
-            backgroundColor: AppColors.warning,
-            duration: Duration(seconds: 3),
-          ),
-        );
-      }
-
-      await NudgeService.incrementPdfCount();
+  /// Makes the PDF and opens the share menu. Free use stops at three a month,
+  /// and one counts only after it was really shared.
+  static Future<void> share(BuildContext context, {required String name, required Future<pw.Document> Function() make}) async {
+    final bool premium = PremiumManager.isPremium;
+    if (!premium && await NudgeService.getPdfCountThisMonth() >= NudgeService.freePdfLimit) {
+      if (!context.mounted) return;
+      return PremiumNudgeSheet.show(context,
+          headline: 'Your 3 free PDFs this month are used',
+          body: 'You get 3 more on ${_firstOfNextMonth()}. With Premium there is no limit.');
     }
+    try {
+      showMessage('Making your PDF…', seconds: 2);
+      final pdf = await make();
+      final dir = await getTemporaryDirectory();
+      final file = File('${dir.path}/$name-${DateTime.now().millisecondsSinceEpoch}.pdf');
+      await file.writeAsBytes(await pdf.save());
+      final bool shared = await shareFile(file.path);
+      if (!shared) return;
+      await AnalyticsService.logPdfExported(name);
+      if (premium) return;
+      await NudgeService.incrementPdfCount();
+      final int left = NudgeService.freePdfLimit - await NudgeService.getPdfCountThisMonth();
+      showMessage(left > 0 ? 'Free PDFs left this month: $left.' : 'That was your last free PDF this month. You get 3 more on ${_firstOfNextMonth()}.');
+    } catch (_) {
+      showMessage('Couldn’t make or share the PDF. It hasn’t been counted. Please try again.');
+    }
+  }
 
-    final pdf = buildDocument(title: title, subtitle: subtitle, content: content);
-    final file = await savePdf(pdf, filename);
-    await sharePdf(file, text: '$title - Generated by FinCalc Pro');
+  static String _firstOfNextMonth() {
+    const names = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+    return '1 ${names[DateTime.now().month % 12]}';
   }
 }
