@@ -88,7 +88,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
               row(Icons.description_outlined, 'Open-source licences',
                   onTap: () => showLicensePage(
                       context: context, applicationName: AppInfo.name, applicationVersion: AppInfo.version)),
-              row(Icons.info_outline_rounded, 'Version ${AppInfo.version}'),
+              row(Icons.info_outline_rounded, 'Version ${AppInfo.version}${AppInfo.isTest ? ', test app' : ''}'),
             ]),
           ),
         ),

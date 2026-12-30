@@ -16,6 +16,8 @@ jobs:
   build-apk:
     name: Build Android APK
     runs-on: ubuntu-latest
+    env:
+      ANDROID_USER_HOME: /home/runner/.android
 
     steps:
       - name: Checkout code
@@ -80,20 +82,59 @@ jobs:
           echo "Keystore verified; alias '$KEY_ALIAS' found."
           echo "found=yes" >> "$GITHUB_OUTPUT"
 
-      - name: Build APK (debug)
-        run: flutter build apk --debug
+      # Keeps one throwaway key, so that a new test app installs over the last one.
+      - name: Keep the test key
+        uses: actions/cache@v4
+        with:
+          path: ~/.android/debug.keystore
+          key: test-key-1
 
-      - name: Check that it is made for Android 16
-        run: |
-          tool=$(ls -d "$ANDROID_HOME"/build-tools/*/ | sort -V | tail -1)aapt2
-          "$tool" dump badging build/app/outputs/flutter-apk/app-debug.apk | grep -E "^(package|sdkVersion|minSdkVersion|targetSdkVersion)"
-          "$tool" dump badging build/app/outputs/flutter-apk/app-debug.apk | grep -q "targetSdkVersion:'36'"
-
-      # Without keys this is signed with a throwaway test key, only to see that
-      # the smaller release version builds. It isn't kept.
-      - name: Build APK (release)
+      # Small and quick like the real app, but with Google's test ads and an id of
+      # its own. Google Play doesn't take it.
+      - name: Build the test app
         env:
-          KEYSTORE_PATH: ${{ steps.keys.outputs.found == 'yes' && 'keystore.jks' || '' }}
+          TEST_APP: 'yes'
+        run: |
+          flutter build apk --release --split-per-abi --target-platform android-arm64,android-arm,android-x64 --dart-define=TEST_APP=true
+          mkdir -p test-app
+          cp build/app/outputs/flutter-apk/app-arm64-v8a-release.apk test-app/fincalc-test.apk
+          cp build/app/outputs/flutter-apk/app-armeabi-v7a-release.apk test-app/fincalc-test-old-phones.apk
+          cp build/app/outputs/flutter-apk/app-x86_64-release.apk emulator.apk
+
+      - name: Check the test app
+        run: bash .github/check-apk.sh test-app/fincalc-test.apk
+
+      - name: Upload the test app
+        uses: actions/upload-artifact@v4
+        with:
+          name: fincalc-test-app
+          path: test-app/fincalc-test.apk
+          retention-days: 14
+
+      - name: Upload the test app for old phones
+        uses: actions/upload-artifact@v4
+        with:
+          name: fincalc-test-app-old-phones
+          path: test-app/fincalc-test-old-phones.apk
+          retention-days: 14
+
+      - name: Open it on Android 16
+        timeout-minutes: 20
+        run: bash .github/try-on-android.sh emulator.apk
+
+      - name: Upload what it looked like
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: fincalc-on-android-16
+          path: shots/
+          if-no-files-found: ignore
+          retention-days: 14
+
+      - name: Build APK (release)
+        if: steps.keys.outputs.found == 'yes'
+        env:
+          KEYSTORE_PATH: keystore.jks
           KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
           KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
           STORE_PASSWORD: ${{ secrets.STORE_PASSWORD }}
@@ -102,18 +143,11 @@ jobs:
       - name: Build AAB (release)
         if: steps.keys.outputs.found == 'yes'
         env:
-          KEYSTORE_PATH: ${{ steps.keys.outputs.found == 'yes' && 'keystore.jks' || '' }}
+          KEYSTORE_PATH: keystore.jks
           KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
           KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
           STORE_PASSWORD: ${{ secrets.STORE_PASSWORD }}
         run: flutter build appbundle --release
-
-      - name: Upload Debug APK
-        uses: actions/upload-artifact@v4
-        with:
-          name: fincalc-pro-debug-apk
-          path: build/app/outputs/flutter-apk/app-debug.apk
-          retention-days: 7
 
       - name: Upload Release APK
         if: steps.keys.outputs.found == 'yes'

@@ -4,6 +4,9 @@ plugins {
     id("dev.flutter.flutter-gradle-plugin")
 }
 
+// The app made for trying on a phone, see .github/workflows/build-apk.yml. It has
+// its own id, so that it installs beside the real app.
+val testApp = System.getenv("TEST_APP") == "yes"
 val keystorePath: String? = System.getenv("KEYSTORE_PATH")?.takeIf { it.isNotBlank() }
 
 android {
@@ -18,6 +21,8 @@ android {
 
     defaultConfig {
         applicationId = "com.fincalcpro.app"
+        if (testApp) applicationIdSuffix = ".test"
+        manifestPlaceholders["appLabel"] = if (testApp) "FinCalc Test" else "FinCalc Pro"
         minSdk = flutter.minSdkVersion
         // Google Play takes only apps made for Android 16 (level 36) or newer.
         targetSdk = flutter.targetSdkVersion

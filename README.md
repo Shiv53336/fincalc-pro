@@ -33,7 +33,7 @@ The sums are in `lib/engine/` with no screens in them, and `test/` checks them a
 
 `.github/workflows/build-apk.yml` runs the checks and builds the app for Android 16 (level 36), which Google Play asks for. It starts on a push to a `claude/` branch, unless the commit says `[skip ci]`.
 
-- **Without signing keys** it makes a test app to put on a phone. It shows Google's test ads, and Google Play doesn't take it.
+- **Without signing keys** it makes a test app to put on a phone, and opens it once on an Android 16 emulator. It installs beside the real app as “FinCalc Test”, always shows Google's test ads, and Google Play doesn't take it.
 - **With signing keys** it also makes the signed files for Google Play. Upload the one ending in `.aab`.
 
 ### Signing keys, once

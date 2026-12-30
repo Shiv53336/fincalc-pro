@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'package:flutter/foundation.dart';
 import 'package:google_mobile_ads/google_mobile_ads.dart';
+import '../constants/app_info.dart';
 import 'premium_manager.dart';
 
 class AdService {
@@ -14,7 +15,7 @@ class AdService {
 
   static String get bannerAdUnitId {
     if (defaultTargetPlatform == TargetPlatform.iOS) return _iosTestBanner;
-    return kReleaseMode ? _androidBanner : _androidTestBanner;
+    return kReleaseMode && !AppInfo.isTest ? _androidBanner : _androidTestBanner;
   }
 
   /// True once ads may be asked for. Banners wait for this.
