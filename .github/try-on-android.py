@@ -2,7 +2,12 @@
 
 Fails when the app closes or reports an error. A step whose button isn't found
 gives a warning only."""
-import base64, os, re, subprocess, sys, time
+import base64
+import os
+import re
+import subprocess
+import sys
+import time
 import xml.etree.ElementTree as ET
 
 ADB, APK, APP = os.environ['ADB'], sys.argv[1], 'com.fincalcpro.app.test'
@@ -37,7 +42,7 @@ def tap(pattern, scroll=0, kind=None):
             adb('shell', 'input', 'tap', *map(str, centre(found[-1] if pattern else found[0])))
             time.sleep(3)
             return True
-        adb('shell', 'input', 'swipe', '540', '1500', '540', '900', '300')
+        adb('shell', 'input', 'swipe', '270', '750', '270', '450', '300')
         time.sleep(1)
     print(f'::warning::Not found: {pattern or kind}')
     return False
@@ -54,12 +59,12 @@ def alive(when):
 def look(name):
     alive('at ' + name)
     open(f'shots/{name}.png', 'wb').write(adb('exec-out', 'screencap', '-p', binary=True))
-    small = subprocess.run(['convert', f'shots/{name}.png', '-resize', '360x', '-quality', '60', 'jpg:-'], capture_output=True).stdout
-    if small:
-        # Small copies in the log, for reading without a download.
-        print(f'::group::Picture {name}')
-        print('PIC', name, base64.b64encode(small).decode())
-        print('::endgroup::')
+    # Also in the log, for reading without a download.
+    text = base64.b64encode(open(f'shots/{name}.png', 'rb').read()).decode()
+    print(f'::group::Picture {name}')
+    for i in range(0, len(text), 8000):
+        print('PIC', name, text[i:i + 8000])
+    print('::endgroup::')
     print(name, '|', ' / '.join(w for w in map(words, nodes()) if w)[:700].replace('\n', ' '))
 
 
@@ -68,6 +73,9 @@ def open_app():
     time.sleep(12)
 
 
+# A phone 360 wide, the most common width, with small pictures.
+adb('shell', 'wm', 'size', '540x1200')
+adb('shell', 'wm', 'density', '240')
 print(adb('install', APK))
 adb('logcat', '-c')
 open_app()
@@ -96,7 +104,7 @@ time.sleep(2)
 
 tap('^Invest')
 for _ in range(6):
-    adb('shell', 'input', 'swipe', '540', '1700', '540', '600', '200')
+    adb('shell', 'input', 'swipe', '270', '850', '270', '300', '200')
 time.sleep(6)
 look('06-end-of-sip-page-with-ad')
 
