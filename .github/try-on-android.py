@@ -81,8 +81,12 @@ adb('logcat', '-c')
 open_app()
 look('01-first-open')
 tap('^Skip$')
+tap('^Get started$')
 time.sleep(12)
 look('02-home')
+if not any(re.search('^Tax', words(n)) for n in nodes()):
+    print('::error::Home didn’t open.')
+    sys.exit(1)
 
 tap('^Tax')
 tap(None, scroll=2, kind='EditText')
@@ -98,7 +102,8 @@ time.sleep(6)
 look('05-share-menu')
 print('In front:', re.findall(r'topResumedActivity.*', adb('shell', 'dumpsys', 'activity', 'activities'))[:1])
 adb('shell', 'input', 'keyevent', 'BACK')
-time.sleep(2)
+time.sleep(3)
+look('05b-back-in-the-app')
 adb('shell', 'input', 'keyevent', 'BACK')
 time.sleep(2)
 
@@ -126,7 +131,7 @@ look('09-after-an-update')
 
 log = adb('logcat', '-d')
 open('shots/log.txt', 'w').write(log)
-for line in [l for l in log.splitlines() if re.search(r' Ads +:|I/Ads|flutter', l)][:25]:
+for line in [l for l in log.splitlines() if re.search(r' I Ads +:| I flutter ', l)][:25]:
     print(line[:240])
 bad = [l for l in log.splitlines() if re.search(r'FATAL EXCEPTION|Unhandled Exception|MissingPluginException|ANR in ' + APP, l)]
 if bad:
