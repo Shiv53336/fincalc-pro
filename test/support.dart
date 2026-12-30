@@ -14,6 +14,7 @@ import 'package:fincalc_pro/services/app_settings.dart';
 import 'package:fincalc_pro/services/messenger.dart';
 import 'package:fincalc_pro/services/premium_manager.dart';
 import 'package:fincalc_pro/services/purchase_service.dart';
+import 'package:fincalc_pro/widgets/shared_widgets.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -200,7 +201,8 @@ Future<void> typeValue(WidgetTester t, String label, String text) async {
   await t.pumpAndSettle();
 }
 
-Finder amountBox(String label) => find.ancestor(of: find.text(label), matching: find.byType(TextField));
+Finder amountBox(String label) => find.descendant(
+    of: find.byWidgetPredicate((w) => w is AmountField && w.label == label), matching: find.byType(TextField));
 
 Future<void> tapText(WidgetTester t, String text, {bool last = false}) async {
   // A box that was just typed in scrolls into view first.

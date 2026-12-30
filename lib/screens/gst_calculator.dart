@@ -27,9 +27,9 @@ class _GstCalculatorScreenState extends State<GstCalculatorScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final double amount = AmountField.valueOf(_amount);
+    final double amount = AmountField.valueOf(_amount, paise: true);
     final double rate = _choice < _rates.length ? _rates[_choice] : _other;
-    final bill = GstBill.of(amount, rate, includesTax: _includes);
+    final bill = GstBill.of(amount, rate, includesTax: _includes, split: _sameState);
     final String half = formatPercentExact(rate / 2);
 
     return CalcPage(
@@ -39,6 +39,7 @@ class _GstCalculatorScreenState extends State<GstCalculatorScreen> {
           : () => {
                 'Before GST': formatRupeePaise(bill.base),
                 'GST rate': formatPercent(rate),
+                'Buyer and seller': _sameState ? 'Same state' : 'Different states',
                 'GST': formatRupeePaise(bill.tax),
                 'Total': formatRupeePaise(bill.total),
               },
@@ -83,8 +84,8 @@ class _GstCalculatorScreenState extends State<GstCalculatorScreen> {
           DetailCard(title: 'On the bill', children: [
             DetailRow(label: 'Before GST', value: formatRupeePaise(bill.base)),
             if (_sameState) ...[
-              DetailRow(label: 'CGST, for the centre', note: half, value: formatRupeePaise(bill.centre)),
-              DetailRow(label: 'SGST, for the state', note: half, value: formatRupeePaise(bill.state)),
+              DetailRow(label: 'CGST, for the centre', note: half, value: formatRupeePaise(bill.half)),
+              DetailRow(label: 'SGST, for the state', note: half, value: formatRupeePaise(bill.half)),
             ] else
               DetailRow(label: 'IGST, between states', note: formatPercent(rate), value: formatRupeePaise(bill.tax)),
             const Divider(),

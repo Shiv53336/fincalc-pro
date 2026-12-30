@@ -81,7 +81,7 @@ final List<(String, List<Tool>)> toolGroups = [
     Tool(Icons.receipt_rounded, 'GST Calculator', 'CGST, SGST and IGST', ToolTint.danger, (_) => const GstCalculatorScreen()),
   ]),
   ('Planning Tools', [
-    Tool(Icons.price_check_rounded, 'Loan Prepayment', 'What paying early saves', ToolTint.gold, (_) => const PrepaymentCalculatorScreen(), pro: true),
+    Tool(Icons.fast_forward_rounded, 'Loan Prepayment', 'What paying early saves', ToolTint.gold, (_) => const PrepaymentCalculatorScreen(), pro: true),
     Tool(Icons.flag_rounded, 'Goal Planner', 'Monthly SIP for a goal', ToolTint.accent, (_) => const GoalPlannerScreen(), pro: true),
     Tool(Icons.favorite_rounded, 'Financial Health Score', 'Your score out of 100', ToolTint.success, (_) => const FinancialHealthScoreScreen(), pro: true),
     Tool(Icons.compare_arrows_rounded, 'Save & Compare', 'Two saved calculations side by side', ToolTint.purple, (_) => const CompareScenariosScreen(), pro: true),

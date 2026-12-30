@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../utils/once.dart';
 import '../constants/colors.dart';
 import '../services/messenger.dart';
 import '../services/premium_manager.dart';
@@ -32,7 +33,7 @@ class CalcPage extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Scaffold(
-        appBar: AppBar(title: Text(title), actions: [
+        appBar: AppBar(title: FittedBox(fit: BoxFit.scaleDown, child: Text(title)), actions: [
           if (results != null)
             IconButton(
               icon: const Icon(Icons.bookmark_add_outlined),
@@ -63,8 +64,10 @@ class CalcPage extends StatelessWidget {
 }
 
 /// Asks for a name and keeps the result for Save & Compare.
-Future<void> saveCalculation(BuildContext context,
-    {required String calculator, required Map<String, String> results}) async {
+Future<void> saveCalculation(BuildContext context, {required String calculator, required Map<String, String> results}) =>
+    once('save calculation', () => _saveCalculation(context, calculator, results));
+
+Future<void> _saveCalculation(BuildContext context, String calculator, Map<String, String> results) async {
   final saved = await ScenarioStorage.loadAll();
   if (!context.mounted) return;
   if (!PremiumManager.isPremium && saved.length >= ScenarioStorage.freeLimit) {

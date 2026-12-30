@@ -25,9 +25,11 @@ class PremiumNudgeSheet extends StatelessWidget {
     if (!await NudgeService.shouldShowNudge(nudgeId)) return;
     // Not over another page, dialog or sheet.
     if (!context.mounted || !(ModalRoute.of(context)?.isCurrent ?? true)) return;
+    // Nor over another tab, where the person may be typing by now.
+    if (!TickerMode.getNotifier(context).value) return;
     await NudgeService.markNudgeShown(nudgeId);
     await AnalyticsService.logPremiumPromptShown(nudgeId);
-    if (context.mounted) await show(context, headline: headline, body: body);
+    if (context.mounted && TickerMode.getNotifier(context).value) await show(context, headline: headline, body: body);
   }
 
   static Future<void> show(BuildContext context, {required String headline, required String body}) =>

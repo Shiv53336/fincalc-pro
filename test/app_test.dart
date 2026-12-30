@@ -106,7 +106,9 @@ void main() {
       expect(toolCount, 25);
       final icons = allTools.map((x) => x.icon).toList();
       expect(icons.toSet().length, icons.length);
-      expect(icons, isNot(contains(Icons.attach_money_rounded)));
+      for (final money in [Icons.attach_money_rounded, Icons.price_check_rounded, Icons.monetization_on_rounded, Icons.paid_rounded]) {
+        expect(icons, isNot(contains(money)));
+      }
     });
   });
 

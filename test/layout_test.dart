@@ -60,6 +60,17 @@ Future<List<String>> weakText(WidgetTester t) async {
   return weak;
 }
 
+/// How much darker or lighter a switch that is off is than its card.
+void _switches(WidgetTester t, String name) {
+  for (final e in find.byType(Switch).evaluate()) {
+    if ((e.widget as Switch).value) continue;
+    final theme = Theme.of(e);
+    for (final color in [theme.switchTheme.thumbColor, theme.switchTheme.trackOutlineColor]) {
+      expect(_contrast(color!.resolve({})!, theme.colorScheme.surface), greaterThan(3), reason: '$name: a switch that is off');
+    }
+  }
+}
+
 /// Opens every page on many phones. Any part that doesn't fit makes a test fail.
 void main() {
   for (final name in pages.keys) {
@@ -70,6 +81,10 @@ void main() {
           await setUpPhone(t, width: width, height: 9000, text: text, premium: width == 412);
           await openPage(t, name);
           expect(t.takeException(), isNull, reason: '$name at $width wide with text at $text');
+          for (final p in t.renderObjectList<RenderParagraph>(
+              find.descendant(of: find.byType(AppBar), matching: find.byType(RichText)))) {
+            expect(p.didExceedMaxLines, isFalse, reason: 'the title of $name at $width wide with text at $text');
+          }
           await t.pumpWidget(const SizedBox());
         }
       }
@@ -94,6 +109,7 @@ void main() {
             if ((p.text.style?.fontSize ?? 14) < 12 && p.text.toPlainText() != 'PRO') p.text.toPlainText(),
         ];
         expect(small, isEmpty, reason: '$name: text below 12');
+        _switches(t, name);
         expect(await weakText(t), isEmpty, reason: '$name, dark: $dark');
         await t.pumpWidget(const SizedBox());
       }

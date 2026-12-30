@@ -53,6 +53,17 @@ void main() {
     test('pasted ₹1,50,000 stays ₹1,50,000', () => expect(after('', '₹1,50,000'), '1,50,000'));
     test('pasted 25,000/- is not below zero', () => expect(after('', 'Rs. 25,000/-'), '25,000'));
     test('pasted 1,234.56 is not read as 1,23,456', () => expect(after('', '1,234.56'), '1,235'));
+    test('typed paise keep their dot, so that 833333.33 stays 8,33,333.33', () {
+      String text = '';
+      for (final key in '833333.337'.split('')) {
+        text = after(text, '$text$key');
+      }
+      expect(text, '8,33,333.33');
+      expect(parseRupees(text), 833333);
+      expect(parseRupees('99.5'), 100);
+      expect(parseRupees('9,99,99,99,99,999.99'), maxAmount);
+      expect(parseRupees('.'), isNull);
+    });
     test('paise where they are allowed', () => expect(after('99', '99.5', paise: true), '99.5'));
     test('minus is refused with a reason', () {
       expect(after('', '-5000'), '');

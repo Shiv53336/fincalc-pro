@@ -221,6 +221,11 @@ ThemeData buildTheme(Brightness brightness, {String fontFamily = 'Roboto', List<
       focusedErrorBorder:
           OutlineInputBorder(borderRadius: BorderRadius.circular(14), borderSide: BorderSide(color: p.danger, width: 2)),
     ),
+    // The usual grey of a switch that is off can hardly be seen on white.
+    switchTheme: SwitchThemeData(
+      thumbColor: WidgetStateProperty.resolveWith((s) => s.contains(WidgetState.selected) ? null : p.textLight),
+      trackOutlineColor: WidgetStateProperty.resolveWith((s) => s.contains(WidgetState.selected) ? null : p.textLight),
+    ),
     listTileTheme: ListTileThemeData(iconColor: p.textMed, textColor: p.text),
   );
 }

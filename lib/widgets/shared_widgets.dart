@@ -41,6 +41,11 @@ class AppCard extends StatelessWidget {
           borderRadius: BorderRadius.circular(14),
           border: Border.all(color: borderColor ?? context.colors.borderLight),
         ),
+        // Drawn again on top, because coloured rows reach into the corners.
+        foregroundDecoration: BoxDecoration(
+          borderRadius: BorderRadius.circular(14),
+          border: Border.all(color: borderColor ?? context.colors.borderLight),
+        ),
         child: child,
       );
 }
@@ -79,8 +84,10 @@ class AmountField extends StatefulWidget {
       this.onChanged})
       : super(key: key);
 
-  /// The amount in the box, or 0 when it is empty.
-  static double valueOf(TextEditingController c) => parseAmount(c.text) ?? 0;
+  /// The amount in the box in whole rupees, or 0 when it is empty. Only a box
+  /// that takes [paise] keeps them.
+  static double valueOf(TextEditingController c, {bool paise = false}) =>
+      (paise ? parseAmount(c.text) : parseRupees(c.text)) ?? 0;
 
   @override
   State<AmountField> createState() => _AmountFieldState();
@@ -97,10 +104,22 @@ class _AmountFieldState extends State<AmountField> {
     WidgetsBinding.instance.scheduleFrame();
   }
 
+  /// Shows the whole rupees that were counted, once the person leaves the box.
+  void _tidy(bool typing) {
+    if (typing || widget.paise || !widget.controller.text.contains('.')) return;
+    final double? v = parseRupees(widget.controller.text);
+    widget.controller.text = v == null ? '' : formatIndian(v);
+  }
+
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) => Focus(
+      canRequestFocus: false, skipTraversal: true, includeSemantics: false, onFocusChange: _tidy, child: _box(context));
+
+  Widget _box(BuildContext context) {
     final c = context.colors;
-    return ListenableBuilder(
+    // With large text a name can take three lines, more than the box holds.
+    final bool above = textScaleOf(context) > 1.2;
+    final Widget box = ListenableBuilder(
       listenable: widget.controller,
       builder: (context, _) {
         final double? limit = widget.limit;
@@ -109,10 +128,10 @@ class _AmountFieldState extends State<AmountField> {
           controller: widget.controller,
           keyboardType: TextInputType.numberWithOptions(decimal: widget.paise),
           inputFormatters: [IndianAmountFormatter(paise: widget.paise, onProblem: _onProblem)],
-          onChanged: (t) => widget.onChanged?.call(parseAmount(t) ?? 0),
+          onChanged: (_) => widget.onChanged?.call(AmountField.valueOf(widget.controller, paise: widget.paise)),
           style: TextStyle(fontSize: 17, fontWeight: FontWeight.w600, color: c.text),
           decoration: InputDecoration(
-            label: Text(widget.label, maxLines: 3),
+            label: above ? null : Text(widget.label, maxLines: 3),
             hintText: widget.hint,
             prefixText: '₹ ',
             prefixStyle: TextStyle(fontSize: 17, fontWeight: FontWeight.w600, color: c.text),
@@ -126,6 +145,13 @@ class _AmountFieldState extends State<AmountField> {
           ),
         );
       },
+    );
+    if (!above) return box;
+    return MergeSemantics(
+      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, spacing: 6, children: [
+        Text(widget.label, style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600, height: 1.3, color: c.text)),
+        box,
+      ]),
     );
   }
 }
@@ -433,7 +459,7 @@ class _NumberDialogState extends State<_NumberDialog> {
   }
 
   void _ok() {
-    final v = widget.rupees ? parseAmount(_ctrl.text) : double.tryParse(_ctrl.text.replaceAll(',', '').replaceAll('%', '').trim());
+    final v = widget.rupees ? parseRupees(_ctrl.text) : double.tryParse(_ctrl.text.replaceAll(',', '').replaceAll('%', '').trim());
     String? error;
     if (v == null) {
       error = 'Enter a number.';
@@ -901,6 +927,18 @@ class TableCard extends StatelessWidget {
       // When it is too wide, every cell shrinks by the same amount.
       final double shrink = min(1, room / all);
       final double spare = max(room - all * shrink, 0) / columns.length;
+      // Below this the figures get too small to read, so each row turns into a
+      // block with its figures under each other.
+      final bool stacked = shrink < 0.72;
+      Widget block(List<String> cells) => Column(crossAxisAlignment: CrossAxisAlignment.stretch, spacing: 2, children: [
+            Text(int.tryParse(cells[0]) == null ? cells[0] : '${columns[0]} ${cells[0]}',
+                style: TextStyle(fontSize: 14, fontWeight: FontWeight.w700, color: c.text)),
+            for (int i = 1; i < cells.length; i++)
+              Row(spacing: gap, children: [
+                Expanded(child: Text(columns[i], style: TextStyle(fontSize: 13, color: c.textMed))),
+                Expanded(flex: 2, child: FitText(cells[i], alignment: Alignment.centerRight, style: style(i))),
+              ]),
+          ]);
 
       Widget line(List<String> cells, {bool header = false}) => Row(children: [
             for (int i = 0; i < cells.length; i++) ...[
@@ -918,10 +956,11 @@ class TableCard extends StatelessWidget {
         padding: EdgeInsets.zero,
         child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
           Padding(padding: const EdgeInsets.fromLTRB(16, 14, 16, 12), child: CardTitle(title)),
-          Container(
-              color: c.headerStart,
-              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
-              child: line(columns, header: true)),
+          if (!stacked)
+            Container(
+                color: c.headerStart,
+                padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+                child: line(columns, header: true)),
           for (int i = 0; i < rows.length; i++)
             Container(
               color: rows[i].highlight
@@ -929,7 +968,7 @@ class TableCard extends StatelessWidget {
                   : (rows[i].divider != null ? c.neutralSoft : (i.isEven ? c.card : c.bg)),
               padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
               child: rows[i].divider == null
-                  ? line(rows[i].cells)
+                  ? (stacked ? block(rows[i].cells) : line(rows[i].cells))
                   : Text(rows[i].divider!,
                       style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: c.textMed)),
             ),

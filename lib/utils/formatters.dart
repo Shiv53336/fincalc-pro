@@ -100,6 +100,12 @@ double? parseAmount(String input) {
   return double.parse(s) * unit;
 }
 
+/// The amount in a box that counts whole rupees.
+double? parseRupees(String input) {
+  final double? v = parseAmount(input);
+  return v == null ? null : min(v.roundToDouble(), maxAmount);
+}
+
 /// Adds Indian commas while someone types, reads pasted amounts such as
 /// "₹1,50,000" or "25,000/-", and keeps out anything that isn't an amount.
 /// [onProblem] gets a message when something was refused, and null otherwise.
@@ -133,20 +139,23 @@ class IndianAmountFormatter extends TextInputFormatter {
 
     String clean = raw.replaceAll(',', '');
     if ('.'.allMatches(clean).length > 1) return oldValue;
-    final int dot = clean.indexOf('.');
+    int dot = clean.indexOf('.');
     String whole = dot < 0 ? clean : clean.substring(0, dot);
     String part = dot < 0 ? '' : clean.substring(dot + 1);
     if (dot >= 0 && !paise) {
-      // Whole rupees only: a pasted 1,234.56 becomes 1,235, a typed dot is ignored.
-      if (typed) return oldValue;
-      whole = (double.tryParse(clean) ?? 0).toStringAsFixed(0);
-      part = '';
+      // These boxes count whole rupees. A pasted 1,234.56 becomes 1,235 at once.
+      // While typing the dot has to stay, or 1234.56 would turn into 1,23,456;
+      // the box rounds it when the person leaves it.
+      if (!typed) {
+        whole = (double.tryParse(clean) ?? 0).toStringAsFixed(0);
+        dot = -1;
+      }
     }
     whole = whole.replaceFirst(RegExp(r'^0+(?=\d)'), '');
     if (whole.length > 12) return refuse(maxAmountMessage);
     if (part.length > 2) part = part.substring(0, 2);
 
-    final String text = '${_group(whole)}${dot >= 0 && paise ? '.$part' : ''}';
+    final String text = '${_group(whole)}${dot >= 0 ? '.$part' : ''}';
     onProblem?.call(null);
 
     // Keep the cursor after the same digit as before.
