@@ -34,10 +34,13 @@ class _FdVsSipScreenState extends State<FdVsSipScreen> {
     return CalcPage(
       title: 'FD vs SIP',
       results: () => {
-        _monthly ? 'Paid in a month' : 'Paid in once': formatRupee(_amount),
+        'You pay': _monthly ? 'Every month' : 'Once',
+        'Amount': formatRupee(_amount),
         'Period': formatYears(years),
-        '$bank at ${formatPercent(_bankRate)}': formatRupee(inBank),
-        '$fund at ${formatPercent(_fundRate)}': formatRupee(inFund),
+        'Bank interest rate': formatPercent(_bankRate),
+        'Fund expected return': formatPercent(_fundRate),
+        'The bank gives': formatRupee(inBank),
+        'The fund gives': formatRupee(inFund),
       },
       children: [
         ChoiceBar(

@@ -32,6 +32,12 @@ class _PrepaymentCalculatorScreenState extends State<PrepaymentCalculatorScreen>
   /// can be chosen is the one before.
   double get _lastYear => max(_years - 1, 1);
 
+  String get _when =>
+      _type == PrepaymentType.oneTime ? 'Once, at the end of year ${_inYear.round()}' : _typeNames[_type.index];
+
+  /// On a 1-year loan the end of the year is the last EMI.
+  bool get _tooLate => _years == 1 && _type != PrepaymentType.monthly;
+
   @override
   Widget build(BuildContext context) {
     final double extra = _extra[_type]!;
@@ -44,7 +50,8 @@ class _PrepaymentCalculatorScreenState extends State<PrepaymentCalculatorScreen>
         'Loan': formatRupee(_loan),
         'Interest rate': formatPercent(_rate),
         'Period': formatYears(_years),
-        'Extra payment': '${formatRupee(extra)}, ${_typeNames[_type.index].toLowerCase()}',
+        'Extra payment': formatRupee(extra),
+        'When you pay it': _when,
         'Interest saved': formatRupee(r.interestSaved),
         'New period': formatMonths(r.newMonths),
       },
@@ -60,9 +67,7 @@ class _PrepaymentCalculatorScreenState extends State<PrepaymentCalculatorScreen>
                       rate: _rate,
                       years: _years.round(),
                       extra: extra,
-                      how: _type == PrepaymentType.oneTime
-                          ? 'Once, at the end of year ${_inYear.round()}'
-                          : _typeNames[_type.index],
+                      how: _when,
                       result: r),
                 )
               : const SizedBox.shrink(),
@@ -75,7 +80,9 @@ class _PrepaymentCalculatorScreenState extends State<PrepaymentCalculatorScreen>
           tone: Tone.good,
           note: r.monthsSaved > 0
               ? 'The loan ends ${formatMonths(r.monthsSaved)} sooner'
-              : 'The loan doesn’t end any sooner',
+              : _tooLate
+                  ? 'The end of year 1 is this loan’s last EMI, so paying extra then saves nothing. Try “Every month”.'
+                  : 'The loan doesn’t end any sooner',
           stats: [
             Stat('Interest without it', formatRupee(r.interestWithout), Tone.bad),
             Stat('Interest with it', formatRupee(r.interestWith)),
@@ -133,6 +140,7 @@ class _PrepaymentCalculatorScreenState extends State<PrepaymentCalculatorScreen>
             step: _type == PrepaymentType.monthly ? 500 : 5000,
             typedMin: 1,
             typedMax: 10000000000,
+            helper: _type == PrepaymentType.oneTime && _lastYear == 1 ? 'Paid at the end of year 1.' : null,
             onChanged: (v) => setState(() => _extra[_type] = v)),
         if (_type == PrepaymentType.oneTime && _lastYear > 1)
           SliderCard(

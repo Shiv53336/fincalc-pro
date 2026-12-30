@@ -77,6 +77,18 @@ void main() {
     expect(tooMuch.newRegime.taxableIncome, 1813000);
   });
 
+  test('what belongs to a salary counts only against a salary', () {
+    const none = TaxInput(other: 1500000);
+    const typed = TaxInput(other: 1500000, hra: 300000, professionalTax: 2500, employerNps: 100000, basicPay: 1000000);
+    expect(typed.oldRegime.totalTax, none.oldRegime.totalTax);
+    expect(typed.oldRegime.totalTax, 273000);
+    expect(typed.newRegime.totalTax, 109200);
+    // A salary of 2,00,000 can lose 2,00,000 at most, whatever is typed.
+    const small = TaxInput(salary: 200000, other: 1500000, hra: 300000, professionalTax: 2500, employerNps: 100000, basicPay: 1000000);
+    expect(small.oldRegime.taxableIncome, 1500000);
+    expect(small.newRegime.taxableIncome, 1500000 + 200000 - 75000 - 100000);
+  });
+
   group('Tax-saving tips', () {
     test('promise nothing where the New Regime already costs less', () {
       for (final s in [600000.0, 1200000.0, 1275000.0, 2000000.0, 4000000.0]) {
@@ -90,6 +102,16 @@ void main() {
       final t = TaxTips.of(const TaxInput(salary: 1800000, investments: 150000, healthFamily: 25000));
       expect(t.tips.any((x) => x.title.startsWith('Investments')), isFalse);
       expect(t.tips.fold(0.0, (s, x) => s + x.saving), closeTo(t.oldNow.totalTax - t.oldWithAll.totalTax, 0.01));
+    });
+    test('say which regime is cheapest today', () {
+      const old = TaxInput(salary: 1500000, hra: 300000, investments: 150000, healthFamily: 25000, healthParents: 50000,
+          parentOver60: true, ownNps: 50000, homeLoan: 200000);
+      final t = TaxTips.of(old);
+      expect((t.newRegime.totalTax, t.oldNow.totalTax), (97500, 49400));
+      expect(t.oldIsBest, isTrue);
+      expect(t.tips, isEmpty);
+      expect(TaxTips.of(const TaxInput(salary: 1500000)).oldIsBest, isFalse);
+      expect(TaxTips.of(const TaxInput(salary: 500000)).same, isTrue);
     });
     test('the saving is never more than the tax someone would pay', () {
       for (double s = 0; s <= 12000000; s += 50000) {

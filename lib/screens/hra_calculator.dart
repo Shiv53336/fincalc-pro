@@ -46,8 +46,10 @@ class _HraCalculatorScreenState extends State<HraCalculatorScreen> {
       results: !done || widget.forTaxForm
           ? null
           : () => {
+                'Basic + DA a year': formatRupee(basic),
                 'HRA a year': formatRupee(hra),
                 'Rent a year': formatRupee(rent),
+                'City': _metro ? '50% city' : '40% city',
                 'HRA exempt': formatRupee(exempt),
                 'HRA taxed': formatRupee(hra - exempt),
               },

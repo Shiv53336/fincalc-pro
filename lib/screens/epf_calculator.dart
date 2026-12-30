@@ -18,7 +18,7 @@ class _EpfCalculatorScreenState extends State<EpfCalculatorScreen> {
   @override
   Widget build(BuildContext context) {
     final int years = (_retire - _age).round();
-    final double own = _basic * 0.12;
+    final double own = (_basic * 0.12).roundToDouble();
     final double pension = Finance.pensionShare(_basic, hasPension: _pension);
     final double employer = own - pension;
     final double monthly = own + employer;
@@ -29,10 +29,13 @@ class _EpfCalculatorScreenState extends State<EpfCalculatorScreen> {
       title: 'EPF Calculator',
       results: () => {
         'Monthly basic + DA': formatRupee(_basic),
-        'Into PF a month': formatRupee(monthly),
+        'Balance today': formatRupee(_opening),
         'Interest rate': formatPercent(_rate),
-        'Years to go': '$years',
-        'Balance at ${_retire.round()}': formatRupee(balance),
+        'Current age': formatYears(_age),
+        'Retirement age': formatYears(_retire),
+        'Pension scheme (EPS)': _pension ? 'Yes' : 'No',
+        'Into PF a month': formatRupee(monthly),
+        'Balance at retirement': formatRupee(balance),
       },
       children: [
         ResultCard(
@@ -74,18 +77,20 @@ class _EpfCalculatorScreenState extends State<EpfCalculatorScreen> {
             kind: SliderKind.age,
             value: _age,
             min: 18,
-            max: 55,
+            max: 59,
             onChanged: (v) => setState(() {
                   _age = v;
-                  _retire = min(max(_retire, v + 5), 60);
+                  _retire = max(_retire, v + 1);
                 })),
-        SliderCard(
-            label: 'Retirement age',
-            kind: SliderKind.age,
-            value: _retire,
-            min: min(_age + 5, 60),
-            max: 60,
-            onChanged: (v) => setState(() => _retire = v)),
+        // At 59 only 60 is left, so there is nothing to choose.
+        if (_age < 59)
+          SliderCard(
+              label: 'Retirement age',
+              kind: SliderKind.age,
+              value: _retire,
+              min: _age + 1,
+              max: 60,
+              onChanged: (v) => setState(() => _retire = v)),
         SwitchRow(
             label: 'Part of it goes to the pension scheme (EPS)',
             note: 'Turn this off if your payslip or passbook shows no EPS. That is common for people who joined on pay above the limit.',

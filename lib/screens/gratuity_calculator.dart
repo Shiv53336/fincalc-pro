@@ -28,6 +28,8 @@ class _GratuityCalculatorScreenState extends State<GratuityCalculatorScreen> {
       title: 'Gratuity Calculator',
       results: () => {
         'Monthly basic + DA': formatRupee(_basic),
+        'Length of service': formatMonths(_months),
+        'Covered by the law': _covered ? 'Yes' : 'No',
         'Years that count': formatYears(years),
         'Gratuity by the formula': formatRupee(amount),
         'Tax-free': formatRupee(min(amount, limit)),

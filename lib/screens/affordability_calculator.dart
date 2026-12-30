@@ -33,6 +33,10 @@ class _AffordabilityCalculatorScreenState extends State<AffordabilityCalculatorS
       title: 'EMI Affordability',
       results: () => {
         'Monthly take-home': formatRupee(_salary),
+        'Monthly expenses': formatRupee(_expenses),
+        'EMIs now, a month': formatRupee(_emis),
+        'Interest rate': formatPercent(_rate),
+        'Period of the new loan': formatMonths(_months),
         'Safe new EMI': formatRupee(a.safeEmi),
         'Loan it can carry': formatRupee(a.maxLoan),
         'Income going to EMIs now': formatPercent(a.shareNow),

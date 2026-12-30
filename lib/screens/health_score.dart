@@ -80,7 +80,18 @@ class _FinancialHealthScoreScreenState extends State<FinancialHealthScoreScreen>
           : () => {
                 'Score': '${s.total} out of 100',
                 'Rating': s.rating,
-                for (final p in s.parts) p.name: '${p.marks} of ${p.outOf}',
+                'Monthly income': formatRupee(_income),
+                'Monthly expenses': formatRupee(_expenses),
+                'Monthly EMIs': formatRupee(_emi),
+                'Monthly investments': formatRupee(_investments),
+                'Emergency savings': formatRupee(_emergency),
+                'Health insurance': _health ? 'Yes' : 'No',
+                'Life insurance': _life ? 'Yes' : 'No',
+                'Tax regime': _newRegime ? 'New' : 'Old',
+                if (!_newRegime) 'Full investment deduction': _investmentsUsed ? 'Yes' : 'No',
+                // The marks for each part belong to Premium, as they do on the page.
+                if (PremiumManager.isPremium)
+                  for (final p in s.parts) p.name: '${p.marks} of ${p.outOf}',
               },
       children: [
         if (_ready)

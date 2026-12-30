@@ -1,3 +1,5 @@
+import 'package:fincalc_pro/services/goal_storage.dart';
+import 'package:fincalc_pro/services/scenario_storage.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'support.dart';
@@ -215,6 +217,10 @@ void main() {
       expect(find.text('10 years'), findsOneWidget);
       await tapText(t, 'House, ₹50,00,000');
       expect(find.text('7 years'), findsOneWidget);
+      // The same goal again would only be a copy.
+      await tapText(t, 'Save this goal');
+      expect(find.textContaining('saved already'), findsOneWidget);
+      await typeValue(t, 'Time period', '8');
       // The second one needs Premium, and the offer can be bought from.
       await tapText(t, 'Save this goal');
       await t.tap(find.textContaining('Unlock Premium for').last);
@@ -224,6 +230,84 @@ void main() {
       await t.pumpAndSettle();
       expect(find.text('House, ₹50,00,000'), findsNothing);
     });
+  });
+
+  testWidgets('with large text the payment table puts its figures under each other', (t) async {
+    await setUpPhone(t, height: 9000, premium: true);
+    await openPage(t, 'Loan Prepayment');
+    expect(find.text('Month 1'), findsNothing);
+    await setUpPhone(t, height: 9000, premium: true, text: 2);
+    await openPage(t, 'Loan Prepayment');
+    expect(find.text('Month 1'), findsOneWidget);
+    expect(find.text('Year 2'), findsOneWidget);
+    // As large as the letters around it: 13 points, twice.
+    expect(t.getRect(find.text('₹29,95,215')).height, greaterThan(26));
+  });
+
+  testWidgets('a 1-year loan says when an extra payment counts, and why it saves nothing', (t) async {
+    await setUpPhone(t, height: 4000);
+    await openPage(t, 'Loan Prepayment');
+    await typeValue(t, 'Time period', '2');
+    expect(find.text('Paid at the end of year 1.'), findsOneWidget);
+    await typeValue(t, 'Time period', '1');
+    expect(find.textContaining('this loan’s last EMI'), findsOneWidget);
+    await tapText(t, 'Every year');
+    expect(find.textContaining('this loan’s last EMI'), findsOneWidget);
+    await tapText(t, 'Every month');
+    expect(find.textContaining('this loan’s last EMI'), findsNothing);
+    expect(find.textContaining('sooner'), findsOneWidget);
+  });
+
+  testWidgets('two saved results line up, and hold every figure that was typed', (t) async {
+    Future<void> save() async {
+      await t.tap(find.byTooltip('Save this calculation'));
+      await t.pumpAndSettle();
+      await t.tap(find.text('Save'));
+      await t.pumpAndSettle();
+    }
+
+    // Each page is saved twice, with another age, period or rate.
+    for (final (page, change) in <(String, Future<void> Function())>[
+      ('EPF Calculator', () => typeValue(t, 'Retirement age', '60')),
+      ('NPS Calculator', () => typeValue(t, 'Retirement age', '65')),
+      ('Inflation Calculator', () => typeValue(t, 'Time period', '20')),
+      ('SWP Calculator', () => typeValue(t, 'Monthly withdrawal', '90000')),
+      ('FD vs SIP', () => tapText(t, 'One time: FD or mutual fund')),
+      ('Cost of Delay', () => typeValue(t, 'Expected return (a year)', '9')),
+      ('ELSS Calculator', () => typeValue(t, 'Expected return (a year)', '9')),
+      ('EMI Affordability', () => typeValue(t, 'Interest rate (a year)', '10')),
+      ('Loan Prepayment', () => tapText(t, 'Every month')),
+      ('Gratuity Calculator', () => tapText(t, 'Not covered')),
+    ]) {
+      await setUpPhone(t, height: 4000, premium: true);
+      await openPage(t, page);
+      await save();
+      await change();
+      await save();
+      final both = await ScenarioStorage.loadAll();
+      expect(both, hasLength(2), reason: page);
+      expect(both[0].results.keys, both[1].results.keys, reason: page);
+      expect(both[0].results, isNot(both[1].results), reason: page);
+    }
+  });
+
+  testWidgets('one damaged entry leaves the others alone', (t) async {
+    const goal = '{"id":"1","type":"Car","cost":900000,"years":5,"rate":12,"inflation":6}';
+    const calc = '{"id":"1","name":"Mine","calculator":"SIP Calculator","savedAt":"2026-01-01T00:00:00.000","results":{"A":"1"}}';
+    await setUpPhone(t, height: 4000, premium: true, stored: {
+      'saved_goals': '[{"id":"2","type":"Car"},$goal,7]',
+      'saved_scenarios': '[null,$calc,{"id":"2"}]',
+    });
+    expect((await GoalStorage.loadAll()).single.cost, 900000);
+    expect((await ScenarioStorage.loadAll()).single.name, 'Mine');
+    await openPage(t, 'Goal Planner');
+    await t.ensureVisible(find.text('Save this goal'));
+    await t.pumpAndSettle();
+    // Two quick taps save it once.
+    await t.tap(find.text('Save this goal'));
+    await t.tap(find.text('Save this goal'));
+    await t.pumpAndSettle();
+    expect(await GoalStorage.loadAll(), hasLength(2));
   });
 
   testWidgets('any calculation can be saved, found again and compared', (t) async {

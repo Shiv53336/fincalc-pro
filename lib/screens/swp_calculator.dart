@@ -24,8 +24,9 @@ class _SwpCalculatorScreenState extends State<SwpCalculatorScreen> {
         'Savings at the start': formatRupee(_corpus),
         'Taken out a month': formatRupee(_monthly),
         'Expected return': formatPercent(_rate),
-        r.runsOut ? 'Money lasts' : 'Left after ${formatYears(_years)}':
-            r.runsOut ? formatMonths(r.months) : formatRupee(r.balance),
+        'Period': formatYears(_years),
+        'Money lasts': r.runsOut ? formatMonths(r.months) : 'The whole period',
+        'Left at the end': formatRupee(r.balance),
       },
       children: [
         ResultCard(

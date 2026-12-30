@@ -119,14 +119,14 @@ void main() {
 
   group('Provident fund', () {
     test('interest is monthly and added once a year; the pension part is taken off', () {
-      expect(Finance.pensionShare(15000), rs(1249.5));
-      expect(Finance.pensionShare(100000), rs(2082.5), reason: '8.33% of the ₹25,000 limit');
+      expect(Finance.pensionShare(15000), 1250);
+      expect(Finance.pensionShare(100000), 2083, reason: '8.33% of the ₹25,000 limit, in whole rupees');
       expect(Finance.pensionShare(100000, hasPension: false), 0);
       double after30(double basic, [double opening = 0]) => Finance.providentFund(
           monthly: basic * 0.24 - Finance.pensionShare(basic), rate: 8.25, years: 30, opening: opening);
-      expect(after30(100000), rs(32375521.95, 2));
-      expect(after30(30000), rs(7559335.40));
-      expect(after30(30000, 500000), rs(12952046.50));
+      expect(after30(100000), rs(32374783.38, 2));
+      expect(after30(30000), rs(7558596.82));
+      expect(after30(30000, 500000), rs(12951307.93));
     });
     test('the example the testers worked out: ₹2,350.50 a month', () {
       expect(Finance.providentFund(monthly: 2350.5, rate: 8.25, years: 30), rs(3472050.39));
@@ -180,6 +180,17 @@ void main() {
       expect(NpsPlan.minPension(5000000, government: true), 40);
       expect(NpsPlan.minPension(800000, government: true), 0);
     });
+    test('leaving early: 80% has to buy a pension, unless there is ₹5 lakh or less', () {
+      bool early(int age, int years, bool gov) => NpsPlan.isEarly(age: age, years: years, government: gov);
+      expect(early(40, 10, false), isTrue);
+      expect(early(45, 15, false), isFalse, reason: '15 years are enough outside government');
+      expect(early(60, 5, false), isFalse);
+      expect(early(50, 20, true), isTrue, reason: 'government staff who resign');
+      expect(NpsPlan.minPension(1032760, government: false, early: true), 80);
+      expect(NpsPlan.minPension(1032760, government: true, early: true), 80);
+      expect(NpsPlan.minPension(500000, government: false, early: true), 0);
+      expect(NpsPlan.minPension(600000, government: false, early: true), 80);
+    });
     test('60% is tax-free, cash above that is taxed', () {
       final p = NpsPlan.of(monthly: 5000, rate: 10, years: 30, pensionPercent: 20);
       expect(p.taxFreeCash, rs(p.corpus * 0.6));
@@ -194,16 +205,29 @@ void main() {
 
   group('GST', () {
     test('₹99 with 18% inside keeps its paise', () {
-      final b = GstBill.of(99, 18, includesTax: true);
-      expect((b.base, b.tax, b.centre, b.state, b.total), (83.90, 15.10, 7.55, 7.55, 99));
+      final b = GstBill.of(99, 18, includesTax: true, split: true);
+      expect((b.base, b.tax, b.half, b.total), (83.90, 15.10, 7.55, 99));
+    });
+    test('CGST and SGST are always the same', () {
+      // 2.5% of 101 is 2.525, so ₹2.53 twice.
+      final b = GstBill.of(101, 5, includesTax: false, split: true);
+      expect((b.base, b.half, b.tax, b.total), (101, 2.53, 5.06, 106.06));
+      // Between states it is one amount: 5% of 101.
+      final i = GstBill.of(101, 5, includesTax: false, split: false);
+      expect((i.tax, i.total), (5.05, 106.05));
     });
     test('the lines always add up', () {
-      for (final amount in [0.05, 1.0, 33.33, 99.99, 1234.56, 99999.99, 12345678.91]) {
-        for (final rate in [3.0, 5.0, 12.0, 18.0, 28.0, 40.0]) {
+      for (int paise = 1; paise < 1300000000; paise = paise * 13 ~/ 9 + 1) {
+        final double amount = paise / 100;
+        for (final rate in [0.25, 3.0, 5.0, 12.0, 18.0, 28.0, 40.0]) {
           for (final inside in [true, false]) {
-            final b = GstBill.of(amount, rate, includesTax: inside);
-            expect(b.base + b.tax, closeTo(b.total, 0.0001));
-            expect(b.centre + b.state, closeTo(b.tax, 0.0001));
+            for (final split in [true, false]) {
+              final b = GstBill.of(amount, rate, includesTax: inside, split: split);
+              expect(b.base + b.tax, closeTo(b.total, 0.0001));
+              expect(inside ? b.total : b.base, amount);
+              if (split) expect(b.half * 2, closeTo(b.tax, 0.0001));
+              expect(b.tax, closeTo(b.base * rate / 100, 0.0151));
+            }
           }
         }
       }

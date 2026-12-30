@@ -81,9 +81,10 @@ class Finance {
   /// Wage limit for PF and pension contributions, from 17 September 2026.
   static const double pfWageLimit = 25000;
 
-  /// The part of the employer's 12% that goes to the pension scheme.
+  /// The part of the employer's 12% that goes to the pension scheme, in whole
+  /// rupees. The rest of the 12% goes into PF.
   static double pensionShare(double basic, {bool hasPension = true}) =>
-      hasPension ? min(basic, pfWageLimit) * 0.0833 : 0;
+      hasPension ? (min(basic, pfWageLimit) * 0.0833 + 1e-6).roundToDouble() : 0;
 
   /// PF balance. Interest is worked out every month on the opening balance and
   /// added once, at the end of the year.
@@ -262,8 +263,9 @@ class GoalPlan {
 // ─── NPS ──────────────────────────────────────────────────────
 
 class NpsPlan {
-  /// Up to this much, all of it can be taken in cash.
-  static const double smallCorpus = 800000;
+  /// Up to this much, all of it can be taken in cash. The second limit is for
+  /// leaving early.
+  static const double smallCorpus = 800000, smallCorpusEarly = 500000;
 
   /// The part of the corpus that is tax-free when taken in cash.
   static const double taxFreePart = 60;
@@ -271,9 +273,18 @@ class NpsPlan {
   final double corpus, invested, taxFreeCash, taxableCash, pensionCorpus;
   const NpsPlan(this.corpus, this.invested, this.taxFreeCash, this.taxableCash, this.pensionCorpus);
 
+  /// Whether leaving at [age] is early (regulations 3 and 4 of PFRDA's exit
+  /// rules, as changed on 16 December 2025). Before 60, people outside
+  /// government jobs need 15 years in NPS. Government staff leave early
+  /// whenever they go before their job retires them.
+  static bool isEarly({required int age, required int years, required bool government}) =>
+      age < 60 && (government || years < 15);
+
   /// The least that has to buy a pension, in percent of the corpus.
-  static double minPension(double corpus, {required bool government}) =>
-      corpus <= smallCorpus ? 0 : (government ? 40 : 20);
+  static double minPension(double corpus, {required bool government, bool early = false}) {
+    if (corpus <= (early ? smallCorpusEarly : smallCorpus)) return 0;
+    return early ? 80 : (government ? 40 : 20);
+  }
 
   double monthlyPension(double annuityRate) => pensionCorpus * annuityRate / 1200;
 
@@ -291,21 +302,20 @@ class GstBill {
   final double base, tax, total;
   const GstBill(this.base, this.tax, this.total);
 
-  /// Half the tax each for the centre and the state, to the paisa. When the
-  /// paise are odd, the centre's half takes the extra one, so that the lines
-  /// always add up.
-  double get centre => (tax * 100 / 2).roundToDouble() / 100;
-  double get state => _paise(tax - centre);
+  /// The centre and the state each take the same amount.
+  double get half => _paise(tax / 2);
 
-  static double _paise(double v) => (v * 100).roundToDouble() / 100;
+  /// The tiny addend keeps 2.525, stored as 2.52499999, from losing its paisa.
+  static double _paise(double v) => (v * 100 + 1e-6).roundToDouble() / 100;
 
-  factory GstBill.of(double amount, double rate, {required bool includesTax}) {
-    if (includesTax) {
-      final double total = _paise(amount), base = _paise(amount / (1 + rate / 100));
-      return GstBill(base, _paise(total - base), total);
-    }
-    final double base = _paise(amount), tax = _paise(amount * rate / 100);
-    return GstBill(base, tax, _paise(base + tax));
+  /// [split] is for a sale within one state: CGST and SGST are the same rate on
+  /// the same amount, so one is rounded and used for both.
+  factory GstBill.of(double amount, double rate, {required bool includesTax, required bool split}) {
+    final double exact = includesTax ? amount * rate / (100 + rate) : amount * rate / 100;
+    final double tax = split ? _paise(_paise(exact / 2) * 2) : _paise(exact);
+    return includesTax
+        ? GstBill(_paise(amount - tax), tax, _paise(amount))
+        : GstBill(_paise(amount), tax, _paise(amount + tax));
   }
 }
 

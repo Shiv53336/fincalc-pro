@@ -226,7 +226,7 @@ class _IncomeTaxInputScreenState extends State<IncomeTaxInputScreen> {
             controller: _hra,
             label: 'HRA exemption',
             hint: '0',
-            helper: 'The part of your house rent allowance that isn’t taxed.'),
+            helper: 'The part of your house rent allowance that isn’t taxed. It counts only against a salary.'),
         OutlinedButton.icon(
             onPressed: _workOutHra,
             icon: const Icon(Icons.calculate_outlined),
@@ -236,7 +236,7 @@ class _IncomeTaxInputScreenState extends State<IncomeTaxInputScreen> {
             label: 'Professional tax you paid (s.19)',
             hint: '0',
             limit: TaxInput.professionalTaxLimit,
-            helper: 'On your payslip in some states. At most ₹2,500 a year.'),
+            helper: 'On your payslip in some states, and counted only against a salary. At most ₹2,500 a year.'),
         AmountField(
             controller: _donations,
             label: 'Donations that qualify (s.133, was 80G)',

@@ -35,7 +35,9 @@ class _ElssCalculatorScreenState extends State<ElssCalculatorScreen> {
       title: 'ELSS Calculator',
       results: () => {
         'Monthly SIP': formatRupee(_monthly),
+        'Expected return': formatPercent(_rate),
         'Period': formatMonths(_months),
+        'Tax slab': formatPercent(_slabs[_slab].toDouble()),
         'Maturity amount': formatRupee(value),
         'After tax on selling': formatRupee(value - saleTax),
         'Income tax saved a year': formatRupee(savedAYear),

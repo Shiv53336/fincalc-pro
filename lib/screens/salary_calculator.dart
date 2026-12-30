@@ -50,6 +50,9 @@ class _SalaryCalculatorScreenState extends State<SalaryCalculatorScreen> {
           ? null
           : () => {
                 'Yearly CTC': formatRupee(s.ctc),
+                'City': _metro ? 'Metro' : 'Other',
+                'PF is taken on': _pfLimited ? '₹25,000 a month' : 'Full basic pay',
+                'Professional tax': formatRupee(s.professionalTax),
                 'Monthly take-home': formatRupee(s.takeHome / 12),
                 'Yearly take-home': formatRupee(s.takeHome),
                 'Income tax': formatRupee(s.incomeTax),

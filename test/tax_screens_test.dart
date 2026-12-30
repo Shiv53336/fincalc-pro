@@ -1,3 +1,4 @@
+import 'package:fincalc_pro/engine/tax_input.dart';
 import 'package:fincalc_pro/screens/tax_results_screen.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -134,6 +135,17 @@ void main() {
     expect(find.text('Steps'), findsOneWidget);
   });
 
+  testWidgets('tax tips agree with the result when the Old Regime is lower', (t) async {
+    const best = TaxInput(salary: 1500000, hra: 300000, investments: 150000, healthFamily: 25000, healthParents: 50000,
+        parentOver60: true, ownNps: 50000, homeLoan: 200000);
+    await setUpPhone(t, height: 3000);
+    await t.pumpWidget(frame(const TaxResultsScreen(input: best)));
+    expect(find.text('The Old Regime costs you ₹48,100 less.'), findsOneWidget);
+    await tapText(t, 'Open');
+    expect(find.textContaining('The Old Regime is already your cheapest'), findsOneWidget);
+    expect(find.textContaining('New Regime is already'), findsNothing);
+  });
+
   testWidgets('HRA: empty boxes are asked for, and the answer follows the city', (t) async {
     await setUpPhone(t, height: 3000);
     await openPage(t, 'HRA Exemption');
@@ -166,6 +178,12 @@ void main() {
     expect(find.text('₹83.90'), findsWidgets);
     expect(find.text('₹7.55'), findsNWidgets(2));
     expect(find.text('₹99.00'), findsOneWidget);
+    await tapText(t, 'Add GST');
+    await tapText(t, '5%');
+    await t.enterText(find.byType(TextField), '101');
+    await t.pumpAndSettle();
+    expect(find.text('₹2.53'), findsNWidgets(2));
+    expect(find.text('₹106.06'), findsWidgets);
     await t.enterText(find.byType(TextField), '9' * 300);
     await t.pumpAndSettle();
     expect(find.textContaining('largest amount'), findsOneWidget);
@@ -237,15 +255,17 @@ void main() {
   testWidgets('EPF: 8.25% stays 8.25%, and there is a box for today’s balance', (t) async {
     await setUpPhone(t, height: 4000);
     await openPage(t, 'EPF Calculator');
-    expect(find.text('₹75,59,335'), findsOneWidget);
+    expect(find.text('₹75,58,597'), findsOneWidget);
     await t.tap(find.bySemanticsLabel(RegExp('^Edit Interest rate')));
     await t.pumpAndSettle();
     await t.tap(find.text('OK'));
     await t.pumpAndSettle();
     expect(find.text('8.25%'), findsOneWidget);
-    expect(find.text('₹75,59,335'), findsOneWidget);
+    expect(find.text('₹75,58,597'), findsOneWidget);
+    expect(find.text('₹1,517'), findsOneWidget, reason: 'with ₹2,083 it makes ₹3,600');
+    expect(find.text('₹2,083'), findsOneWidget);
     await typeValue(t, 'EPF balance today', '500000');
-    expect(find.text('₹1,29,52,047'), findsOneWidget);
+    expect(find.text('₹1,29,51,308'), findsOneWidget);
     expect(find.textContaining('₹25,000 a month goes'), findsOneWidget);
     await typeValue(t, 'Monthly basic + DA', '200000');
     expect(find.textContaining('part above ₹2,50,000 is taxed'), findsOneWidget);
@@ -262,7 +282,51 @@ void main() {
     expect(find.text('40%'), findsOneWidget);
     await typeValue(t, 'Retirement age', '35');
     await typeValue(t, 'Current age', '34');
-    expect(find.text('39 years'), findsOneWidget);
+    expect(find.text('35 years'), findsOneWidget);
+    await typeValue(t, 'Current age', '35');
+    expect(find.text('36 years'), findsOneWidget);
+  });
+
+  testWidgets('typed paise are rounded off, not read as a hundred times more', (t) async {
+    await setUpPhone(t, height: 3000);
+    await openPage(t, 'Salary Calculator');
+    final box = find.byType(TextField).first;
+    await t.tap(box);
+    for (int i = 1; i <= '833333.33'.length; i++) {
+      await t.enterText(box, t.widget<TextField>(box).controller!.text + '833333.33'[i - 1]);
+    }
+    expect(find.text('8,33,333.33'), findsOneWidget);
+    await tapText(t, 'Calculate Take-Home');
+    await t.pumpAndSettle();
+    expect(find.text('8,33,333'), findsOneWidget);
+    expect(find.text('₹8,33,333'), findsOneWidget, reason: 'the total CTC in the table');
+  });
+
+  testWidgets('EPF: 58 can be chosen at 54, and every age up to 59 works', (t) async {
+    await setUpPhone(t, height: 3000);
+    await openPage(t, 'EPF Calculator');
+    await typeValue(t, 'Current age', '54');
+    await typeValue(t, 'Retirement age', '58');
+    expect(find.text('EPF balance at 58'), findsOneWidget);
+    await typeValue(t, 'Current age', '59');
+    expect(find.text('EPF balance at 60'), findsOneWidget);
+    expect(find.text('Retirement age'), findsNothing);
+  });
+
+  testWidgets('NPS: leaving early leaves 20% in cash', (t) async {
+    await setUpPhone(t, height: 4000);
+    await openPage(t, 'NPS Calculator');
+    await typeValue(t, 'Part used to buy a pension', '20');
+    await typeValue(t, 'Retirement age', '40');
+    // 5,000 a month at 10% for 10 years is 10,32,760. A fifth of it is cash.
+    expect(find.text('₹10,32,760'), findsOneWidget);
+    expect(find.text('₹2,06,552'), findsOneWidget);
+    expect(find.text('80%'), findsOneWidget);
+    expect(find.text('Cash, taxed'), findsNothing);
+    await tapText(t, 'My employer retires me then, or I’ll have 15 years in NPS');
+    expect(find.text('₹6,19,656'), findsOneWidget);
+    await typeValue(t, 'Retirement age', '60');
+    expect(find.textContaining('My employer retires me'), findsNothing);
   });
 
   testWidgets('ELSS: tax saved a year, the slab, and tax on selling', (t) async {

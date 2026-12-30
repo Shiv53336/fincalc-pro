@@ -177,7 +177,8 @@ class TaxEngine {
     double grossIncome = grossSalary + otherIncome + rent;
     // Allowed against salary only, so never more than the salary itself
     double stdDeduction = min(newStandardDeduction, grossSalary);
-    double dedEmployer = min(employerNps, basicPay * employerNpsNew);
+    // It is part of the salary, so it can't take off more than that.
+    double dedEmployer = min(min(employerNps, basicPay * employerNpsNew), grossSalary - stdDeduction);
     // The loan interest can bring the rent down to nothing, but not below.
     double dedRent = min(rent * rentAllowance, rent);
     double dedInterest = min(rentedHomeInterest, rent - dedRent);
@@ -247,7 +248,19 @@ class TaxEngine {
     AgeGroup age = AgeGroup.below60,
   }) {
     double grossIncome = grossSalary + otherIncome + rent;
-    double stdDeduction = min(oldStandardDeduction, grossSalary);
+    // These four come out of the salary, so together they never take off more
+    // than the salary itself.
+    double salaryLeft = grossSalary;
+    double fromSalary(double amount) {
+      final double counted = min(amount, salaryLeft);
+      salaryLeft -= counted;
+      return counted;
+    }
+
+    final double stdDeduction = fromSalary(oldStandardDeduction);
+    final double dedProfessionalTax = fromSalary(min(professionalTax, 2500));
+    final double dedHra = fromSalary(hraExemption);
+    final double dedEmployer = fromSalary(min(employerNps, basicPay * employerNpsOld));
 
     double dedRent = rent * rentAllowance;
     // Interest on the home someone lives in is held to 2,00,000. Interest on a
@@ -266,9 +279,9 @@ class TaxEngine {
     // 80G and 80E have no fixed upper cap — user enters eligible amount directly
     final List<TaxLine> all = [
       TaxLine('Standard deduction', stdDeduction),
-      TaxLine('Professional tax', min(professionalTax, 2500)),
-      TaxLine('HRA exemption', hraExemption),
-      TaxLine('Employer’s NPS', min(employerNps, basicPay * employerNpsOld)),
+      TaxLine('Professional tax', dedProfessionalTax),
+      TaxLine('HRA exemption', dedHra),
+      TaxLine('Employer’s NPS', dedEmployer),
       TaxLine('30% of rent', dedRent),
       TaxLine('Loan interest, rented home', dedRentedHome),
       TaxLine('Home loan interest', dedOwnHome),

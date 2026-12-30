@@ -55,6 +55,34 @@ class TaxInput {
 
   double get income => salary + other + savingsInterest + rent;
 
+  /// What was typed, leaving out the empty boxes, for a saved calculation.
+  Map<String, String> get typed {
+    final amounts = {
+      'Salary': salary,
+      'Other income': other,
+      'Savings interest': savingsInterest,
+      'Rent received': rent,
+      'Loan interest, rented-out home': rentedHomeInterest,
+      'Employer’s NPS': employerNps,
+      'Basic pay': basicPay,
+      'Investments (section 123)': investments,
+      'Health insurance, family': healthFamily,
+      'Health insurance, parents': healthParents,
+      'Your own NPS': ownNps,
+      'Home loan interest': homeLoan,
+      'HRA exemption': hra,
+      'Professional tax': professionalTax,
+      'Donations': donations,
+      'Education loan interest': educationLoan,
+    };
+    return {
+      'Age': switch (age) { AgeGroup.below60 => 'Below 60', AgeGroup.from60 => '60 to 79', AgeGroup.from80 => '80 or more' },
+      if (parentOver60) 'A parent is 60 or older': 'Yes',
+      for (final e in amounts.entries)
+        if (e.value > 0) e.key: formatRupee(e.value),
+    };
+  }
+
   bool get hasOldRegimeDeductions =>
       professionalTax + hra + investments + healthFamily + healthParents + ownNps + homeLoan + donations + educationLoan >
       0;
@@ -134,6 +162,10 @@ class TaxTips {
   /// The real saving: against the cheaper regime as things stand, not against
   /// the Old Regime with nothing in it.
   double get saving => max(bestNow - oldWithAll.totalTax, 0);
+
+  /// Which regime costs less today, with nothing added.
+  bool get oldIsBest => oldNow.totalTax < newRegime.totalTax;
+  bool get same => oldNow.totalTax == newRegime.totalTax;
 
   factory TaxTips.of(TaxInput input) {
     final TaxResult now = input.oldRegime;

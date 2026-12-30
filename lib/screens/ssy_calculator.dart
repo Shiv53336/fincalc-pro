@@ -24,6 +24,7 @@ class _SsyCalculatorScreenState extends State<SsyCalculatorScreen> {
     return CalcPage(
       title: 'SSY Calculator',
       results: () => {
+        'Her age at opening': formatYears(age),
         'Yearly deposit': formatRupee(_yearly),
         'Interest rate': formatPercent(_rate),
         'Deposited': formatRupee(paidIn),

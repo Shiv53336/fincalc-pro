@@ -26,7 +26,8 @@ class _InflationCalculatorScreenState extends State<InflationCalculatorScreen> {
       results: () => {
         'Cost today': formatRupee(_cost),
         'Inflation': formatPercent(_rate),
-        'Cost after ${formatYears(years)}': formatRupee(later),
+        'Period': formatYears(years),
+        'Cost at the end': formatRupee(later),
       },
       children: [
         ResultCard(

@@ -27,8 +27,11 @@ class _CostOfDelayScreenState extends State<CostOfDelayScreen> {
       title: 'Cost of Delay',
       results: () => {
         'Monthly SIP': formatRupee(_monthly),
-        'Start now': formatRupee(now),
-        'Start after ${formatYears(delay)}': formatRupee(later),
+        'Expected return': formatPercent(_rate),
+        'Period': formatYears(years),
+        'Years you wait': formatYears(delay),
+        'If you start now': formatRupee(now),
+        'If you wait': formatRupee(later),
         'Growth lost': formatRupee(growthLost),
       },
       children: [

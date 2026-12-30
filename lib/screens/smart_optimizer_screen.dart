@@ -48,11 +48,15 @@ class _SmartTaxOptimiserScreenState extends State<SmartTaxOptimiserScreen> {
               ? 'You pay no tax as it is, so there is nothing to do.'
               : tips.saving > 0
                   ? 'by using the steps below and choosing the Old Regime'
-                  : 'The New Regime is already your cheapest. Tax-saving investments can’t beat it at this income.',
+                  : tips.oldIsBest
+                      ? 'The Old Regime is already your cheapest, and you have used every step here. Remember to choose it: without a choice you get the New one.'
+                      : tips.same
+                          ? 'Both regimes cost you the same, and no step here lowers that.'
+                          : 'The New Regime is already your cheapest. Tax-saving investments can’t beat it at this income.',
         ),
         DetailCard(title: 'Your tax for ${TaxEngine.fyLabel}', children: [
-          DetailRow(label: 'New Regime', value: formatRupee(tips.newRegime.totalTax), isBold: true),
-          DetailRow(label: 'Old Regime, as things stand', value: formatRupee(tips.oldNow.totalTax)),
+          DetailRow(label: 'New Regime', value: formatRupee(tips.newRegime.totalTax), isBold: !tips.oldIsBest),
+          DetailRow(label: 'Old Regime, as things stand', value: formatRupee(tips.oldNow.totalTax), isBold: tips.oldIsBest),
           if (tips.tips.isNotEmpty)
             DetailRow(label: 'Old Regime, with every step used', value: formatRupee(tips.oldWithAll.totalTax)),
           const Divider(),

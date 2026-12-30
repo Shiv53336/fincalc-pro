@@ -65,7 +65,7 @@ class TaxResultsScreen extends StatelessWidget {
     return CalcPage(
       title: 'Tax Comparison',
       results: () => {
-        'Gross income': formatRupee(t.newRegime.grossIncome),
+        ...input.typed,
         'New Regime tax': formatRupee(t.newRegime.totalTax),
         'Old Regime tax': formatRupee(t.oldRegime.totalTax),
         'Lower by': formatRupee(t.difference),
