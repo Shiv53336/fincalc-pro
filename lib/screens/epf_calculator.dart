@@ -1,7 +1,8 @@
 import 'dart:math';
 import 'package:flutter/material.dart';
-import '../constants/colors.dart';
+import '../engine/finance.dart';
 import '../utils/formatters.dart';
+import '../widgets/calc_page.dart';
 import '../widgets/shared_widgets.dart';
 
 class EpfCalculatorScreen extends StatefulWidget {
@@ -11,106 +12,103 @@ class EpfCalculatorScreen extends StatefulWidget {
 }
 
 class _EpfCalculatorScreenState extends State<EpfCalculatorScreen> {
-  double _basicDA = 30000; // Monthly basic + DA
-  double _rate = 8.25; // Latest declared EPF rate, for 2025-26
-  double _currentAge = 28;
-  double _retireAge = 58;
-  double _currentBalance = 0;
-
-  double get _years => _retireAge - _currentAge;
-  double get _employeeMonthly => _basicDA * 0.12;
-  double get _employerEPF => _basicDA * 0.0367; // 3.67% to EPF (8.33% goes to EPS)
-  double get _totalMonthly => _employeeMonthly + _employerEPF;
-
-  double get _maturity {
-    double monthlyRate = _rate / 100 / 12;
-    int months = (_years * 12).round();
-    if (monthlyRate == 0 || months == 0) return _currentBalance + _totalMonthly * months;
-    // FV of existing balance
-    double fvExisting = _currentBalance * pow(1 + monthlyRate, months);
-    // FV of monthly contributions
-    double fvContrib = _totalMonthly * (pow(1 + monthlyRate, months) - 1) / monthlyRate;
-    return fvExisting + fvContrib;
-  }
-
-  double get _totalContribution => _totalMonthly * _years * 12 + _currentBalance;
-  double get _totalInterest => _maturity - _totalContribution;
+  double _basic = 30000, _rate = 8.25, _age = 28, _retire = 58, _opening = 0;
+  bool _pension = true;
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      appBar: AppBar(title: const Text('EPF Calculator')),
-      body: SingleChildScrollView(
-        padding: const EdgeInsets.all(16),
-        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          ResultCard(children: [
-            Text('EPF Balance at Retirement', style: TextStyle(color: Colors.white.withOpacity(0.6), fontSize: 13)),
-            const SizedBox(height: 4),
-            Text(formatRupee(_maturity), style: const TextStyle(color: Colors.white, fontSize: 28, fontWeight: FontWeight.w800)),
-            const SizedBox(height: 16),
-            Row(mainAxisAlignment: MainAxisAlignment.spaceAround, children: [
-              MiniStat('You + Employer', formatRupee(_totalContribution), Colors.white.withOpacity(0.8)),
-              MiniStat('Interest', formatRupee(_totalInterest), const Color(0xFF48BB78)),
-            ]),
-          ]),
-          const SizedBox(height: 16),
+    final int years = (_retire - _age).round();
+    final double own = _basic * 0.12;
+    final double pension = Finance.pensionShare(_basic, hasPension: _pension);
+    final double employer = own - pension;
+    final double monthly = own + employer;
+    final double balance = Finance.providentFund(monthly: monthly, rate: _rate, years: years, opening: _opening);
+    final double paidIn = monthly * 12 * years;
 
-          // Contribution Breakdown
-          Container(
-            padding: const EdgeInsets.all(16),
-            decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(14), border: Border.all(color: AppColors.borderLight)),
-            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              const Text('Monthly Breakdown', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: AppColors.text)),
-              const SizedBox(height: 12),
-              _Row('Your Contribution (12%)', formatRupee(_employeeMonthly)),
-              _Row('Employer to EPF (3.67%)', formatRupee(_employerEPF)),
-              _Row('Employer to EPS (8.33%)', formatRupee(_basicDA * 0.0833)),
-              const Divider(height: 16),
-              _Row('Total to EPF/month', formatRupee(_totalMonthly), bold: true),
-            ]),
-          ),
-          const SizedBox(height: 20),
-
-          SliderCard(label: 'Monthly Basic + DA', value: _basicDA, displayValue: formatRupee(_basicDA),
-              min: 5000, max: 200000, color: AppColors.accent,
-              onChanged: (v) => setState(() => _basicDA = (v / 1000).round() * 1000)),
-          SliderCard(label: 'EPF Interest Rate', value: _rate, displayValue: '${_rate.toStringAsFixed(2)}%',
-              min: 5, max: 12, color: AppColors.success,
-              onChanged: (v) => setState(() => _rate = (v * 100).round() / 100)),
-          SliderCard(label: 'Current Age', value: _currentAge, displayValue: '${_currentAge.round()} yrs',
-              min: 18, max: 50, color: AppColors.warning,
-              onChanged: (v) => setState(() { _currentAge = v.roundToDouble(); if (_currentAge >= _retireAge) _retireAge = _currentAge + 5; })),
-          SliderCard(label: 'Retirement Age', value: _retireAge, displayValue: '${_retireAge.round()} yrs',
-              min: _currentAge + 5, max: 60, color: AppColors.purple,
-              onChanged: (v) => setState(() => _retireAge = v.roundToDouble())),
-
-          const SizedBox(height: 12),
-          Container(
-            padding: const EdgeInsets.all(12),
-            decoration: BoxDecoration(color: AppColors.accentLight, borderRadius: BorderRadius.circular(10)),
-            child: const Text(
-              'ℹ️ EPF rate: 8.25% (FY 2025-26, the latest declared). Employee contributes 12% of Basic+DA. '
-              'Employer contributes 12% — split as 8.33% to EPS (pension, max Rs.15K salary) and 3.67% to EPF. '
-              'EPF withdrawal is tax-free after 5 years of continuous service.',
-              style: TextStyle(fontSize: 10, color: AppColors.textMed, height: 1.5),
-            ),
-          ),
+    return CalcPage(
+      title: 'EPF Calculator',
+      results: () => {
+        'Monthly basic + DA': formatRupee(_basic),
+        'Into PF a month': formatRupee(monthly),
+        'Interest rate': formatPercent(_rate),
+        'Years to go': '$years',
+        'Balance at ${_retire.round()}': formatRupee(balance),
+      },
+      children: [
+        ResultCard(
+          title: 'EPF balance at ${_retire.round()}',
+          value: formatRupee(balance),
+          stats: [
+            if (_opening > 0) Stat('Balance today', formatRupee(_opening)),
+            Stat('You and employer', formatRupee(paidIn)),
+            Stat('Interest', formatRupee(balance - paidIn - _opening), Tone.good),
+          ],
+        ),
+        SliderCard(
+            label: 'Monthly basic + DA',
+            value: _basic,
+            min: 5000,
+            max: 200000,
+            step: 1000,
+            typedMin: 1,
+            typedMax: 10000000,
+            onChanged: (v) => setState(() => _basic = v)),
+        SliderCard(
+            label: 'EPF balance today',
+            value: _opening,
+            min: 0,
+            max: 5000000,
+            step: 10000,
+            typedMax: 1000000000,
+            onChanged: (v) => setState(() => _opening = v)),
+        SliderCard(
+            label: 'Interest rate (a year)',
+            kind: SliderKind.percent,
+            value: _rate,
+            min: 5,
+            max: 12,
+            step: 0.05,
+            onChanged: (v) => setState(() => _rate = v)),
+        SliderCard(
+            label: 'Current age',
+            kind: SliderKind.age,
+            value: _age,
+            min: 18,
+            max: 55,
+            onChanged: (v) => setState(() {
+                  _age = v;
+                  _retire = min(max(_retire, v + 5), 60);
+                })),
+        SliderCard(
+            label: 'Retirement age',
+            kind: SliderKind.age,
+            value: _retire,
+            min: min(_age + 5, 60),
+            max: 60,
+            onChanged: (v) => setState(() => _retire = v)),
+        SwitchRow(
+            label: 'Part of it goes to the pension scheme (EPS)',
+            note: 'Turn this off if your payslip or passbook shows no EPS. That is common for people who joined on pay above the limit.',
+            value: _pension,
+            onChanged: (v) => setState(() => _pension = v)),
+        DetailCard(title: 'Each month', children: [
+          DetailRow(label: 'From you', note: '12%', value: formatRupee(own)),
+          DetailRow(label: 'From your employer, into PF', value: formatRupee(employer)),
+          DetailRow(label: 'From your employer, into the pension scheme (EPS)', value: formatRupee(pension)),
+          const Divider(),
+          DetailRow(label: 'Into your PF', value: formatRupee(monthly), isBold: true),
         ]),
-      ),
-    );
-  }
-}
-
-class _Row extends StatelessWidget {
-  final String label, value; final bool bold;
-  const _Row(this.label, this.value, {this.bold = false});
-  @override
-  Widget build(BuildContext context) {
-    return Padding(padding: const EdgeInsets.symmetric(vertical: 4),
-      child: Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
-        Text(label, style: TextStyle(fontSize: 12, color: bold ? AppColors.text : AppColors.textMed, fontWeight: bold ? FontWeight.w600 : FontWeight.w400)),
-        Text(value, style: TextStyle(fontSize: 12, fontWeight: bold ? FontWeight.w700 : FontWeight.w600, color: bold ? AppColors.success : AppColors.text)),
-      ]),
+        if (own * 12 > 250000)
+          InfoNote(
+              'You put in ${formatRupee(own * 12)} a year. Interest on the part above ₹2,50,000 is taxed every year, and the balance here doesn’t take that tax off.',
+              tone: Tone.warn),
+        const InfoNote(
+            'EPF is the Employees’ Provident Fund. You and your employer each pay 12% of basic pay and DA. '
+            '8.33% of pay up to ₹25,000 a month goes from the employer’s share into the Employees’ Pension Scheme (EPS). '
+            'That limit was ₹15,000 until 17 September 2026. '
+            'Interest is worked out every month and added once a year. The latest declared rate is 8.25%, for 2025-26. '
+            'Money taken out after 5 years of service is tax-free.'),
+      ],
     );
   }
 }

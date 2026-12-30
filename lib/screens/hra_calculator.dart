@@ -1,62 +1,111 @@
-import 'dart:math';
 import 'package:flutter/material.dart';
-import '../constants/colors.dart';
+import '../engine/finance.dart';
 import '../engine/tax_engine.dart';
 import '../utils/formatters.dart';
+import '../widgets/calc_page.dart';
 import '../widgets/shared_widgets.dart';
 
 class HraCalculatorScreen extends StatefulWidget {
-  const HraCalculatorScreen({Key? key}) : super(key: key);
+  /// Opened from the tax form: gives the exempt amount back to it.
+  final bool forTaxForm;
+  const HraCalculatorScreen({Key? key, this.forTaxForm = false}) : super(key: key);
   @override
   State<HraCalculatorScreen> createState() => _HraCalculatorScreenState();
 }
 
 class _HraCalculatorScreenState extends State<HraCalculatorScreen> {
-  final _basicCtrl = TextEditingController();
-  final _hraCtrl = TextEditingController();
-  final _rentCtrl = TextEditingController();
-  bool _isMetro = true, _done = false;
-  double _exempt = 0, _taxable = 0;
-
-  void _calc() {
-    double b = double.tryParse(_basicCtrl.text.replaceAll(',', '')) ?? 0;
-    double h = double.tryParse(_hraCtrl.text.replaceAll(',', '')) ?? 0;
-    double r = double.tryParse(_rentCtrl.text.replaceAll(',', '')) ?? 0;
-    _exempt = max(0, [h, r - 0.10 * b, (_isMetro ? 0.50 : 0.40) * b].reduce(min));
-    _taxable = max(h - _exempt, 0);
-    setState(() => _done = true);
-  }
+  final _basic = TextEditingController();
+  final _hra = TextEditingController();
+  final _rent = TextEditingController();
+  bool _metro = true, _monthly = true, _asked = false;
 
   @override
-  void dispose() { _basicCtrl.dispose(); _hraCtrl.dispose(); _rentCtrl.dispose(); super.dispose(); }
+  void dispose() {
+    _basic.dispose();
+    _hra.dispose();
+    _rent.dispose();
+    super.dispose();
+  }
+
+  String? _missing(TextEditingController c, String what) =>
+      _asked && AmountField.valueOf(c) <= 0 ? 'Enter $what.' : null;
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      appBar: AppBar(title: const Text('HRA Calculator')),
-      body: SingleChildScrollView(padding: const EdgeInsets.all(16), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        StyledInput(controller: _basicCtrl, label: 'Basic Salary (Annual)'),
-        StyledInput(controller: _hraCtrl, label: 'HRA Received (Annual)'),
-        StyledInput(controller: _rentCtrl, label: 'Rent Paid (Annual)'),
-        const SizedBox(height: 12),
-        SegmentedTab(labels: const ['8 Metros (50%)', 'Other Cities (40%)'], selectedIndex: _isMetro ? 0 : 1,
-            onChanged: (i) => setState(() => _isMetro = i == 0)),
-        const SizedBox(height: 8),
-        const Text(
-          '${TaxEngine.fyLabel}: the 50% limit applies in Mumbai, Delhi, Kolkata, Chennai, Bengaluru, Hyderabad, Pune and Ahmedabad. '
-          'HRA is exempt only if you choose the Old Regime.',
-          style: TextStyle(fontSize: 11, color: AppColors.textLight, height: 1.5),
-        ),
-        const SizedBox(height: 20),
-        SizedBox(width: double.infinity, child: ElevatedButton(onPressed: _calc, child: const Text('Calculate HRA →'))),
-        const SizedBox(height: 20),
-        if (_done) ResultCard(children: [
-          Text('HRA Exempt', style: TextStyle(color: Colors.white.withOpacity(0.6), fontSize: 13)),
-          Text(formatRupee(_exempt), style: const TextStyle(color: Color(0xFF48BB78), fontSize: 30, fontWeight: FontWeight.w800)),
-          const SizedBox(height: 8),
-          Text('Taxable HRA: ${formatRupee(_taxable)}', style: TextStyle(color: Colors.white.withOpacity(0.7), fontSize: 13)),
-        ]),
-      ])),
+    final int times = _monthly ? 12 : 1;
+    final double basic = AmountField.valueOf(_basic) * times;
+    final double hra = AmountField.valueOf(_hra) * times;
+    final double rent = AmountField.valueOf(_rent) * times;
+    final bool done = _asked && basic > 0 && hra > 0 && rent > 0;
+    final double exempt = done ? hraExempt(pay: basic, hra: hra, rent: rent, metro: _metro) : 0;
+    final String per = _monthly ? 'a month' : 'a year';
+    void changed(double _) => setState(() {});
+
+    return CalcPage(
+      title: 'HRA Calculator',
+      results: !done || widget.forTaxForm
+          ? null
+          : () => {
+                'HRA a year': formatRupee(hra),
+                'Rent a year': formatRupee(rent),
+                'HRA exempt': formatRupee(exempt),
+                'HRA taxed': formatRupee(hra - exempt),
+              },
+      children: [
+        ChoiceBar(
+            title: 'Type the amounts',
+            labels: const ['For a month', 'For a year'],
+            selected: _monthly ? 0 : 1,
+            onChanged: (i) => setState(() => _monthly = i == 0)),
+        AmountField(
+            controller: _basic,
+            label: 'Basic + dearness allowance, $per',
+            hint: _monthly ? '50,000' : '6,00,000',
+            helper: 'Dearness allowance (DA) counts if your job terms include it for retirement benefits.',
+            error: _missing(_basic, 'your basic pay'),
+            onChanged: changed),
+        AmountField(
+            controller: _hra,
+            label: 'HRA you get, $per',
+            hint: _monthly ? '25,000' : '3,00,000',
+            error: _missing(_hra, 'the house rent allowance on your payslip'),
+            onChanged: changed),
+        AmountField(
+            controller: _rent,
+            label: 'Rent you pay, $per',
+            hint: _monthly ? '30,000' : '3,60,000',
+            error: _missing(_rent, 'the rent you pay'),
+            onChanged: changed),
+        ChoiceBar(
+            title: 'Where you live',
+            labels: const ['8 metros (50%)', 'Other cities (40%)'],
+            selected: _metro ? 0 : 1,
+            onChanged: (i) => setState(() => _metro = i == 0)),
+        const InfoNote(
+            '${TaxEngine.fyLabel}: the 50% limit applies in Mumbai, Delhi, Kolkata, Chennai, Bengaluru, Hyderabad, Pune and Ahmedabad. '
+            'HRA is exempt only if you choose the Old Regime.'),
+        ElevatedButton(
+            onPressed: () => setState(() {
+                  _asked = true;
+                  if (basic > 0 && hra > 0 && rent > 0) FocusScope.of(context).unfocus();
+                }),
+            child: const Text('Calculate HRA')),
+        if (done) ...[
+          ResultCard(
+            title: 'HRA exempt, a year',
+            value: formatRupee(exempt),
+            tone: Tone.good,
+            stats: [Stat('HRA you get', formatRupee(hra)), Stat('Taxed', formatRupee(hra - exempt), Tone.bad)],
+          ),
+          DetailCard(title: 'The lowest of these three is exempt', children: [
+            DetailRow(label: 'HRA you get', value: formatRupee(hra)),
+            DetailRow(label: 'Rent less 10% of basic', value: formatRupee((rent - basic * 0.1).clamp(0, double.infinity))),
+            DetailRow(label: '${_metro ? 50 : 40}% of basic', value: formatRupee(basic * (_metro ? 0.5 : 0.4))),
+          ]),
+          if (widget.forTaxForm)
+            ElevatedButton(onPressed: () => Navigator.pop(context, exempt), child: const Text('Use this in my tax form')),
+        ],
+      ],
     );
   }
 }
