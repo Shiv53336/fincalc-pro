@@ -1,7 +1,11 @@
 import 'package:flutter/material.dart';
 import '../constants/colors.dart';
 import '../engine/tax_engine.dart';
+import '../engine/tax_input.dart';
+import '../utils/formatters.dart';
+import '../widgets/calc_page.dart';
 import '../widgets/shared_widgets.dart';
+import 'hra_calculator.dart';
 import 'tax_results_screen.dart';
 
 class IncomeTaxInputScreen extends StatefulWidget {
@@ -11,130 +15,242 @@ class IncomeTaxInputScreen extends StatefulWidget {
 }
 
 class _IncomeTaxInputScreenState extends State<IncomeTaxInputScreen> {
-  final _salaryCtrl = TextEditingController();
-  final _otherIncomeCtrl = TextEditingController();
-  final _ded80CCtrl = TextEditingController();
-  final _ded80DCtrl = TextEditingController();
-  final _dedNPSCtrl = TextEditingController();
-  final _homeLoanCtrl = TextEditingController();
-  final _hraCtrl = TextEditingController();
-  final _ded80GCtrl = TextEditingController();
-  final _ded80ECtrl = TextEditingController();
-  final _ded80TTACtrl = TextEditingController();
-  int _regimeIndex = 0;
+  final _salary = TextEditingController();
+  final _other = TextEditingController();
+  final _savings = TextEditingController();
+  final _rent = TextEditingController();
+  final _rentInterest = TextEditingController();
+  final _employerNps = TextEditingController();
+  final _basic = TextEditingController();
+  final _professionalTax = TextEditingController();
+  final _hra = TextEditingController();
+  final _investments = TextEditingController();
+  final _healthFamily = TextEditingController();
+  final _healthParents = TextEditingController();
+  final _ownNps = TextEditingController();
+  final _homeLoan = TextEditingController();
+  final _donations = TextEditingController();
+  final _eduLoan = TextEditingController();
+
+  late final List<TextEditingController> _all = [
+    _salary, _other, _savings, _rent, _rentInterest, _employerNps, _basic, _professionalTax, _hra, //
+    _investments, _healthFamily, _healthParents, _ownNps, _homeLoan, _donations, _eduLoan,
+  ];
+
+  final _scroll = ScrollController();
+  final _basicKey = GlobalKey();
+  AgeGroup _age = AgeGroup.below60;
+  bool _parentOver60 = false;
+  String? _incomeError, _basicError;
 
   @override
   void dispose() {
-    _salaryCtrl.dispose(); _otherIncomeCtrl.dispose();
-    _ded80CCtrl.dispose(); _ded80DCtrl.dispose();
-    _dedNPSCtrl.dispose(); _homeLoanCtrl.dispose();
-    _hraCtrl.dispose(); _ded80GCtrl.dispose();
-    _ded80ECtrl.dispose(); _ded80TTACtrl.dispose();
+    for (final c in _all) {
+      c.dispose();
+    }
+    _scroll.dispose();
     super.dispose();
   }
 
-  double _parse(TextEditingController c) => double.tryParse(c.text.replaceAll(',', '')) ?? 0;
+  double _of(TextEditingController c) => AmountField.valueOf(c);
+
+  TaxInput get _input => TaxInput(
+        age: _age,
+        salary: _of(_salary),
+        other: _of(_other),
+        savingsInterest: _of(_savings),
+        rent: _of(_rent),
+        rentedHomeInterest: _of(_rent) > 0 ? _of(_rentInterest) : 0,
+        employerNps: _of(_employerNps),
+        basicPay: _of(_basic),
+        professionalTax: _of(_professionalTax),
+        hra: _of(_hra),
+        investments: _of(_investments),
+        healthFamily: _of(_healthFamily),
+        healthParents: _of(_healthParents),
+        parentOver60: _parentOver60,
+        ownNps: _of(_ownNps),
+        homeLoan: _of(_homeLoan),
+        donations: _of(_donations),
+        educationLoan: _of(_eduLoan),
+      );
 
   void _calculate() {
-    double salary = _parse(_salaryCtrl);
-    if (salary <= 0) {
-      ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-        content: const Text('Please enter your annual salary'),
-        backgroundColor: AppColors.danger, behavior: SnackBarBehavior.floating,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
-      ));
+    final input = _input;
+    setState(() {
+      _incomeError = input.income <= 0 ? 'Enter your salary, or another income below.' : null;
+      _basicError = input.employerNps > 0 && input.basicPay <= 0 ? 'Enter your basic pay. The limit depends on it.' : null;
+    });
+    if (_incomeError != null) {
+      _scroll.animateTo(0, duration: const Duration(milliseconds: 250), curve: Curves.easeOut);
       return;
     }
-    double other = _parse(_otherIncomeCtrl);
-    TaxResult newR = TaxEngine.calculateNewRegime(grossSalary: salary, otherIncome: other);
-    TaxResult oldR = TaxEngine.calculateOldRegime(
-      grossSalary: salary, otherIncome: other,
-      deduction80C: _parse(_ded80CCtrl), deduction80D: _parse(_ded80DCtrl),
-      deductionNPS: _parse(_dedNPSCtrl), homeLoanInterest: _parse(_homeLoanCtrl),
-      hraExemption: _parse(_hraCtrl),
-      deduction80G: _parse(_ded80GCtrl),
-      deduction80E: _parse(_ded80ECtrl),
-      deduction80TTA: _parse(_ded80TTACtrl),
-    );
-    Navigator.push(context, MaterialPageRoute(builder: (_) => TaxResultsScreen(newResult: newR, oldResult: oldR)));
+    if (_basicError != null) {
+      Scrollable.ensureVisible(_basicKey.currentContext!, alignment: 0.3, duration: const Duration(milliseconds: 250));
+      return;
+    }
+    FocusScope.of(context).unfocus();
+    Navigator.push(context, MaterialPageRoute<void>(builder: (_) => TaxResultsScreen(input: input)));
+  }
+
+  void _clear() => setState(() {
+        for (final c in _all) {
+          c.clear();
+        }
+        _age = AgeGroup.below60;
+        _parentOver60 = false;
+        _incomeError = _basicError = null;
+      });
+
+  Future<void> _workOutHra() async {
+    final double? exempt = await Navigator.push(
+        context, MaterialPageRoute<double>(builder: (_) => const HraCalculatorScreen(forTaxForm: true)));
+    if (exempt != null) _hra.text = formatIndian(exempt);
   }
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      appBar: AppBar(title: const Text('Income Tax Calculator')),
-      body: SingleChildScrollView(
-        padding: const EdgeInsets.all(16),
-        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          // Year the rules are for
-          Container(
-            width: double.infinity,
-            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-            decoration: BoxDecoration(color: AppColors.accent, borderRadius: BorderRadius.circular(10)),
-            child: const Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Text(TaxEngine.fyLabel, style: TextStyle(fontSize: 15, fontWeight: FontWeight.w700, color: Colors.white)),
-              SizedBox(height: 2),
-              Text('${TaxEngine.taxYearLabel} · ${TaxEngine.periodLabel}', style: TextStyle(fontSize: 11, color: Colors.white)),
-            ]),
-          ),
-          const SizedBox(height: 16),
-          SegmentedTab(labels: const ['New Regime', 'Old Regime'], selectedIndex: _regimeIndex,
-              onChanged: (i) => setState(() => _regimeIndex = i)),
-          const SizedBox(height: 20),
-          // Salary Card
-          Container(
-            padding: const EdgeInsets.all(20),
-            decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(16), border: Border.all(color: AppColors.border)),
-            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              const Text('Gross Taxable Salary', style: TextStyle(fontSize: 12, color: AppColors.textLight, fontWeight: FontWeight.w500)),
-              const SizedBox(height: 8),
-              Row(children: [
-                const Text('Rs.', style: TextStyle(fontSize: 22, fontWeight: FontWeight.w700, color: AppColors.primary)),
-                const SizedBox(width: 8),
-                Expanded(child: TextField(controller: _salaryCtrl, keyboardType: TextInputType.number,
-                    style: const TextStyle(fontSize: 28, fontWeight: FontWeight.w700, color: AppColors.text),
-                    decoration: const InputDecoration(border: InputBorder.none, hintText: '12,00,000', hintStyle: TextStyle(color: AppColors.borderLight)))),
-              ]),
-              Container(height: 3, decoration: BoxDecoration(color: AppColors.accent, borderRadius: BorderRadius.circular(2))),
-            ]),
-          ),
-          const SizedBox(height: 12),
-          StyledInput(controller: _otherIncomeCtrl, label: 'Other Income', hint: 'Rental, FD interest, etc.'),
-          const SizedBox(height: 20),
-          if (_regimeIndex == 1) ...[
-            const Text('Deductions (Old Regime)', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600, color: AppColors.text)),
-            const SizedBox(height: 12),
-            DeductionInput(controller: _ded80CCtrl, label: 'Investments (s.123, was 80C)', maxLabel: 'Rs.1.5L'),
-            DeductionInput(controller: _ded80DCtrl, label: 'Health Insurance (s.126, was 80D)', maxLabel: 'Rs.75K'),
-            DeductionInput(controller: _dedNPSCtrl, label: 'NPS (s.124(3), was 80CCD(1B))', maxLabel: 'Rs.50K'),
-            DeductionInput(controller: _homeLoanCtrl, label: 'Home Loan Interest (s.22, was 24b)', maxLabel: 'Rs.2L'),
-            DeductionInput(controller: _hraCtrl, label: 'HRA Exemption', maxLabel: 'Actuals'),
-            DeductionInput(controller: _ded80GCtrl, label: 'Donations (s.133, was 80G)', maxLabel: 'Eligible amt'),
-            DeductionInput(controller: _ded80ECtrl, label: 'Edu. Loan Interest (s.129, was 80E)', maxLabel: 'No limit'),
-            DeductionInput(controller: _ded80TTACtrl, label: 'Savings Interest (s.153, was 80TTA)', maxLabel: 'Rs.10K'),
-            const SizedBox(height: 12),
-          ],
-          SizedBox(
-            width: double.infinity,
-            child: Container(
-              decoration: BoxDecoration(
-                gradient: const LinearGradient(colors: [AppColors.accent, AppColors.primary]),
-                borderRadius: BorderRadius.circular(14),
-                boxShadow: [BoxShadow(color: AppColors.accent.withOpacity(0.3), blurRadius: 12, offset: const Offset(0, 4))],
-              ),
-              child: ElevatedButton(onPressed: _calculate,
-                  style: ElevatedButton.styleFrom(backgroundColor: Colors.transparent, shadowColor: Colors.transparent),
-                  child: const Text('Calculate Tax →')),
+    final c = context.colors;
+    final bool senior = _age != AgeGroup.below60;
+    return CalcPage(
+      title: 'Income Tax Calculator',
+      controller: _scroll,
+      ad: false,
+      actions: [
+        IconButton(onPressed: _clear, icon: const Icon(Icons.restart_alt_rounded), tooltip: 'Clear the form'),
+      ],
+      children: [
+        AppCard(
+          color: c.accentSoft,
+          borderColor: c.accent,
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Text(TaxEngine.fyLabel, style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700, color: c.text)),
+            const SizedBox(height: 2),
+            Text('${TaxEngine.periodLabel}. Type your income once: the New and the Old Regime are always compared.',
+                style: TextStyle(fontSize: 13, height: 1.45, color: c.textMed)),
+          ]),
+        ),
+        const SectionTitle('Income in the year'),
+        AmountField(
+          controller: _salary,
+          label: 'Annual salary, before tax',
+          hint: '12,00,000',
+          helper: 'Leave out your employer’s PF. Leave it empty if you have no salary.',
+          error: _incomeError,
+          onChanged: (_) {
+            if (_incomeError != null) setState(() => _incomeError = null);
+          },
+        ),
+        AmountField(
+            controller: _other,
+            label: 'Other income',
+            hint: '0',
+            helper: 'Business or freelance profit, FD interest, pension. Not savings interest or rent, which are below.'),
+        AmountField(
+            controller: _savings,
+            label: senior ? 'Interest from savings and deposits' : 'Savings account interest',
+            hint: '0',
+            helper: 'Counted as income. The Old Regime then takes off up to ${formatRupee(_input.savingsLimit)} of it.'),
+        AmountField(
+            controller: _rent,
+            label: 'Rent you receive',
+            hint: '0',
+            helper: 'Type the full rent, less municipal tax you paid. We take off the 30% that isn’t taxed.',
+            onChanged: (_) => setState(() {})),
+        if (_of(_rent) > 0)
+          AmountField(controller: _rentInterest, label: 'Loan interest on the rented-out home', hint: '0'),
+        ChoiceBar(
+            title: 'Your age',
+            labels: const ['Below 60', '60 to 79', '80 or more'],
+            selected: _age.index,
+            onChanged: (i) => setState(() => _age = AgeGroup.values[i])),
+        const SectionTitle('Employer’s NPS', note: 'The one deduction here that also cuts New Regime tax.'),
+        AmountField(
+            controller: _employerNps,
+            label: 'What your employer pays into NPS',
+            hint: '0',
+            helper: 'Only if it is part of the salary above.',
+            onChanged: (_) => setState(() {})),
+        if (_of(_employerNps) > 0)
+          KeyedSubtree(
+            key: _basicKey,
+            child: AmountField(
+              controller: _basic,
+              label: 'Your basic pay and dearness allowance, a year',
+              hint: '0',
+              helper: 'Up to 14% of this counts in the New Regime, and 10% in the Old (private employers).',
+              error: _basicError,
+              onChanged: (_) {
+                if (_basicError != null) setState(() => _basicError = null);
+              },
             ),
           ),
-          const SizedBox(height: 12),
-          const Text(
-            'For resident individuals below 60. Capital gains and lottery winnings are taxed at special rates and are not covered.',
-            style: TextStyle(fontSize: 11, color: AppColors.textLight, height: 1.5),
-          ),
-          const SizedBox(height: 24),
-        ]),
-      ),
+        const SectionTitle('Deductions, Old Regime only',
+            note: 'Fill these in for a fair comparison. The New Regime doesn’t allow them.'),
+        AmountField(
+            controller: _investments,
+            label: 'Investments (section 123, was 80C)',
+            hint: '0',
+            limit: TaxInput.investmentsLimit,
+            helper: 'PPF, ELSS, your own PF, life insurance, home loan principal. Up to ₹1,50,000 counts.'),
+        AmountField(
+            controller: _healthFamily,
+            label: 'Health insurance, you and family (s.126, was 80D)',
+            hint: '0',
+            limit: _input.healthFamilyLimit,
+            helper: 'Up to ${formatRupee(_input.healthFamilyLimit)} counts.'),
+        AmountField(
+            controller: _healthParents,
+            label: 'Health insurance for your parents',
+            hint: '0',
+            limit: _input.healthParentsLimit,
+            helper: 'Up to ${formatRupee(_input.healthParentsLimit)} counts.'),
+        SwitchRow(
+            label: 'A parent is 60 or older',
+            note: 'Raises the limit for parents to ₹50,000.',
+            value: _parentOver60,
+            onChanged: (v) => setState(() => _parentOver60 = v)),
+        AmountField(
+            controller: _ownNps,
+            label: 'Your own NPS (s.124, was 80CCD(1B))',
+            hint: '0',
+            limit: TaxInput.ownNpsLimit,
+            helper: 'Up to ₹50,000 counts, on top of investments.'),
+        AmountField(
+            controller: _homeLoan,
+            label: 'Home loan interest (s.22, was 24b)',
+            hint: '0',
+            limit: TaxInput.homeLoanLimit,
+            helper: 'For the home you live in. Up to ₹2,00,000 counts.'),
+        AmountField(
+            controller: _hra,
+            label: 'HRA exemption',
+            hint: '0',
+            helper: 'The part of your house rent allowance that isn’t taxed.'),
+        OutlinedButton.icon(
+            onPressed: _workOutHra,
+            icon: const Icon(Icons.calculate_outlined),
+            label: const Text('Work out my HRA exemption')),
+        AmountField(
+            controller: _professionalTax,
+            label: 'Professional tax you paid (s.19)',
+            hint: '0',
+            limit: TaxInput.professionalTaxLimit,
+            helper: 'On your payslip in some states. At most ₹2,500 a year.'),
+        AmountField(
+            controller: _donations,
+            label: 'Donations that qualify (s.133, was 80G)',
+            hint: '0',
+            helper: 'Type the part you can deduct. The receipt says whether it is 50% or 100%.'),
+        AmountField(
+            controller: _eduLoan,
+            label: 'Education loan interest (s.129, was 80E)',
+            hint: '0',
+            helper: 'All the interest you paid in the year. There is no limit.'),
+        ElevatedButton(onPressed: _calculate, child: const Text('Calculate Tax')),
+        const InfoNote(
+            'For people living in India. Capital gains and lottery winnings are taxed at special rates and are not covered.'),
+      ],
     );
   }
 }
